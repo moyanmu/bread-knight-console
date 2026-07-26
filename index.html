@@ -722,14 +722,13 @@
         // =====================================================
         // Header 导航
         // =====================================================
-        function Header({ view, setView, characters }) {
+        function Header({ view, setView }) {
             const tabs = [
-                { id: 'setup', label: '🍞 角色管理', icon: '📋' },
-                { id: 'combat', label: '⚔️ 战斗', icon: '🗡️' },
-                { id: 'check', label: '🎲 检定', icon: '🎯' },
-                { id: 'reference', label: '📖 规则', icon: '📚' },
+                { id: 'setup', label: '🍞 角色管理' },
+                { id: 'combat', label: '⚔️ 战斗' },
+                { id: 'check', label: '🎲 检定' },
+                { id: 'reference', label: '📖 规则' },
             ];
-            const hasChars = characters.length > 0;
             return (
                 <header className="bg-white border-b-2 border-caramel flex items-center px-4 gap-1 overflow-x-auto flex-shrink-0">
                     <div className="text-lg font-black tracking-[0.1em] mr-4 whitespace-nowrap hidden sm:block">
@@ -742,8 +741,6 @@
                                     ? 'bg-caramel text-white border-caramel shadow-hard-sm -mb-[2px]'
                                     : 'border-transparent text-caramel hover:bg-vanilla'}`}
                             onClick={() => setView(t.id)}
-                            disabled={t.id === 'combat' && !hasChars}
-                            title={t.id === 'combat' && !hasChars ? '请先在角色管理中创建角色' : ''}
                         >
                             {t.label}
                         </button>
@@ -2262,7 +2259,7 @@
 
             return (
                 <div className="main-layout">
-                    <Header view={view} setView={setView} characters={characters} />
+                    <Header view={view} setView={setView} />
                     <main>
                         {view === 'setup' && (
                             <SetupModule
