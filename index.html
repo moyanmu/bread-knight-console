@@ -141,6 +141,10 @@
                             ))}
                         </div>
                         {characters.length === 0 && <div className="text-xs text-gray-400">点击 + 创建角色</div>}
+                        <div className="pt-3 mt-3 border-t-2 border-dashed border-gray-200 space-y-1">
+                            <button className="btn btn-sm w-full" onClick={()=>{const n=prompt('存档名:');if(n){const d={v:'1.0',n,ts:new Date().toISOString(),characters};const b=new Blob([JSON.stringify(d)],{type:'text/plain'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`面包骑士_${n}.json`;a.click();}}}>💾 导出存档</button>
+                            <label className="btn btn-sm w-full text-center cursor-pointer">📂 导入存档<input type="file" accept=".json,.txt" className="hidden" onChange={e=>{if(!e.target.files[0])return;const r=new FileReader();r.onload=ev=>{try{const d=JSON.parse(ev.target.result);if(d.characters){setCharacters(d.characters);}}catch(err){alert('格式错误');}};r.readAsText(e.target.files[0]);}}/></label>
+                        </div>
                     </div>
 
                     <div className="flex-1 overflow-y-auto p-4">
@@ -399,10 +403,136 @@
             );
         }
 
+        // ============ 检定模块 ============
+        const CHECK_DIFF = {
+            very_easy: {label:'非常容易',dice:0,need:0,desc:'无需检定'},
+            easy:{label:'容易',dice:3,need:1,desc:'3骰≥1成功'},
+            normal:{label:'一般',dice:2,need:1,desc:'2骰≥1成功'},
+            hard:{label:'困难',dice:1,need:1,desc:'1骰成功'},
+            extreme:{label:'极难',dice:2,need:2,desc:'2骰全成功'},
+            impossible:{label:'不可能',dice:3,need:3,desc:'3骰全成功'},
+        };
+
+        function CheckModule({ characters }) {
+            const [diff, setDiff] = useState('normal');
+            const [candy, setCandy] = useState(false);
+            const [rolls, setRolls] = useState([]);
+            const [rolling, setRolling] = useState(false);
+            const [result, setResult] = useState(null);
+            const [jointMode, setJointMode] = useState(false);
+            const [jointChars, setJointChars] = useState([]);
+            const [jointRolls, setJointRolls] = useState({});
+            const [jointDone, setJointDone] = useState(null);
+
+            const d = CHECK_DIFF[diff];
+            const effKey = candy ? Object.keys(CHECK_DIFF)[Math.max(0, Object.keys(CHECK_DIFF).indexOf(diff)-1)] : diff;
+            const eff = CHECK_DIFF[effKey];
+
+            const doRoll = () => {
+                if (eff.dice===0) { setResult({success:true,rolls:[],successes:0}); return; }
+                setRolling(true); let f=0;
+                const iv = setInterval(()=>{ setRolls(Array.from({length:eff.dice},()=>rollD6())); f++; if(f>=10){clearInterval(iv);const r=Array.from({length:eff.dice},()=>rollD6());setRolls(r);setRolling(false);setResult({success:r.filter(n=>n>=5).length>=eff.need,rolls:r,successes:r.filter(n=>n>=5).length});} },70);
+            };
+
+            const doJoint = () => {
+                setRolling(true); let f=0; const nr={};
+                const iv = setInterval(()=>{ jointChars.forEach(id=>{nr[id]=[rollD6(),rollD6()];}); setJointRolls({...nr}); f++; if(f>=10){clearInterval(iv);jointChars.forEach(id=>{nr[id]=[rollD6(),rollD6()];});setJointRolls({...nr});setRolling(false);
+                    const all=jointChars.flatMap(id=>nr[id]); const cnt={}; all.forEach(n=>{cnt[n]=(cnt[n]||0)+1;});
+                    const match=Object.entries(cnt).filter(([,c])=>c>=2).map(([n])=>parseInt(n));
+                    setJointDone({success:match.length>0,rolls:{...nr},matched:match}); } },70);
+            };
+
+            return (
+                <div className="h-full overflow-y-auto p-4 md:p-8">
+                    <div className="max-w-xl mx-auto space-y-4">
+                        <div className="text-xl font-black">🎲 检定辅助</div>
+                        <div className="flex gap-2">
+                            <button className={`btn btn-sm ${!jointMode?'bg-caramel text-white':''}`} onClick={()=>setJointMode(false)}>单人</button>
+                            <button className={`btn btn-sm ${jointMode?'bg-caramel text-white':''}`} onClick={()=>setJointMode(true)}>联合检定</button>
+                        </div>
+                        {!jointMode ? (<>
+                            <div className="grid grid-cols-3 gap-1">
+                                {Object.entries(CHECK_DIFF).map(([k,v])=>(<button key={k} className={`btn btn-sm ${diff===k?'bg-caramel text-white':''}`} onClick={()=>{setDiff(k);setResult(null);setRolls([]);}}>{v.label}<div className="text-[9px]">{v.desc}</div></button>))}
+                            </div>
+                            <div className="flex items-center gap-2 bg-white border-2 border-caramel p-2 shadow-hard-sm">
+                                <span className="text-xs font-bold">🍬糖果降难度:</span>
+                                <button className={`btn btn-sm ${candy?'bg-strawberry text-white':''}`} onClick={()=>{setCandy(!candy);setResult(null);}}>{candy?'已用':'不用'}</button>
+                                {candy&&<span className="text-[10px] text-strawberry">{d.label}→{eff.label}</span>}
+                            </div>
+                            <div className="bg-orange-50 border-2 border-caramel p-3 text-center">
+                                <div className="text-sm font-black">{eff.label}: {eff.dice}D6 · {eff.need===0?'自动成功':`需要${eff.need}成功`}</div>
+                            </div>
+                            {eff.dice>0 && <button className="btn btn-primary btn-lg w-full" onClick={doRoll} disabled={rolling}>{rolling?'🎲 掷骰中...':`🎲 掷 ${eff.dice}D6`}</button>}
+                            {rolls.length>0 && (<div className="bg-white border-2 border-caramel p-3 shadow-hard text-center">
+                                <div className="flex justify-center gap-1 mb-2 flex-wrap">{rolls.map((r,i)=><div key={i} className={`d6-die ${rolling?'rolling':(r>=5?'success':'fail')}`}>{r}</div>)}</div>
+                                {result && <div className={`text-lg font-black ${result.success?'text-matcha':'text-strawberry'}`}>{result.success?'✨成功！':'💨失败'} ({result.successes}成功)</div>}
+                                {result && <button className="btn btn-sm mt-2" onClick={()=>{setRolls([]);setResult(null);}}>🔄 重来</button>}
+                            </div>)}
+                        </>) : (<>
+                            <div className="text-xs font-bold">选择参与者 (每人2D6，相同数字=成功):</div>
+                            <div className="flex flex-wrap gap-1">{characters.filter(c=>c.type==='player').map(c=><button key={c.id} className={`btn btn-sm ${jointChars.includes(c.id)?'bg-golden':''}`} onClick={()=>setJointChars(p=>p.includes(c.id)?p.filter(x=>x!==c.id):[...p,c.id])}>{c.name}</button>)}</div>
+                            {jointChars.length>=2 && <button className="btn btn-primary btn-lg w-full" onClick={doJoint} disabled={rolling}>{rolling?'🎲 掷骰中...':`联合掷骰 (${jointChars.length}人×2D6)`}</button>}
+                            {Object.keys(jointRolls).length>0 && (<div className="bg-white border-2 border-caramel p-3 shadow-hard">{jointChars.map(id=><div key={id} className="flex items-center gap-2 mb-1"><span className="text-xs font-bold w-16">{characters.find(c=>c.id===id)?.name}:</span>{(jointRolls[id]||[]).map((r,i)=><div key={i} className={`d6-die w-7 h-7 text-xs ${jointDone?.matched?.includes(r)?'success':''}`}>{r}</div>)}</div>)}
+                                {jointDone && <div className={`text-center mt-2 pt-2 border-t border-dashed border-gray-200 font-black ${jointDone.success?'text-matcha':'text-strawberry'}`}>{jointDone.success?`✨ 联合成功! (${jointDone.matched.join(',')})`:'💨 联合失败'}</div>}
+                                {jointDone && <button className="btn btn-sm mt-2 w-full" onClick={()=>{setJointRolls({});setJointDone(null);}}>🔄 重来</button>}
+                            </div>)}
+                        </>)}
+                    </div>
+                </div>
+            );
+        }
+
+        // ============ 规则速查 ============
+        const FOOD_EXAMPLES = [
+            {food:'面包',name:'面包冲撞',type:'被动',desc:'攻击前移动4格以上时，攻击力额外+2。'},
+            {food:'奶茶',name:'奶茶铠甲',type:'主动',desc:'选择1名角色，获得1D6点护甲值。'},
+            {food:'柠檬水',name:'下雨咯',type:'主动',desc:'使3×3范围内所有角色速度-2。'},
+            {food:'年糕',name:'强力粘胶',type:'主动',desc:'丢出年糕，困难检定未通过则失去下回合行动。'},
+            {food:'板栗',name:'栗子爆弹',type:'主动',desc:'失去所有防御值，对2格内角色造成等同防御的伤害(最多3)。'},
+            {food:'榴莲',name:'榴莲尖刺',type:'被动',desc:'近战攻击对榴莲造成伤害时使伤害来源受1点伤害。'},
+            {food:'草莓',name:'草莓治愈',type:'主动',desc:'恢复2×2方格中所有角色1D6点生命值。'},
+            {food:'黄油',name:'黄油滑滑',type:'被动',desc:'移动最后3格生成黄油地面，经过需一般检定，失败滑倒。'},
+        ];
+
+        function ReferenceModule() {
+            return (
+                <div className="h-full overflow-y-auto p-4 md:p-8">
+                    <div className="max-w-2xl mx-auto space-y-4">
+                        <div className="text-xl font-black">📖 规则速查</div>
+                        <div className="bg-white border-2 border-caramel p-3 shadow-hard">
+                            <div className="text-sm font-black mb-2">📐 属性购点 (共12自由点)</div>
+                            <div className="grid grid-cols-6 gap-1 text-xs text-center">
+                                {['值',2,3,4,5,6,7].map((v,i)=>i===0?<div key={i} className="font-bold">值</div>:<div key={i} className="font-bold">{v}</div>)}
+                                {['花费',0,1,2,3,5,7].map((v,i)=>i===0?<div key={i} className="font-bold">花费</div>:<div key={i} className="font-mono">{v}</div>)}
+                            </div>
+                            <div className="text-[10px] text-gray-400 mt-1">初始全2点，3-5每级1点，6-7每级2点，最高7。预设: 6,5,4,4</div>
+                        </div>
+                        <div className="bg-white border-2 border-caramel p-3 shadow-hard">
+                            <div className="text-sm font-black mb-2">🎲 检定 (D6, 5-6=成功)</div>
+                            {Object.values(CHECK_DIFF).map(d=><div key={d.label} className="flex justify-between text-xs py-1 border-b border-gray-100"><span className="font-bold">{d.label}</span><span className="font-mono text-gray-500">{d.desc}</span></div>)}
+                        </div>
+                        <div className="bg-white border-2 border-caramel p-3 shadow-hard">
+                            <div className="text-sm font-black mb-2">⚔️ 战斗</div>
+                            <div className="text-xs space-y-1">
+                                <div>🔹 <b>先攻:</b> D6+速度，从高到低排</div><div>🔹 <b>固体:</b> 战前获护甲=防御力</div><div>🔹 <b>攻击:</b> 攻击力个D6→成功数</div><div>🔹 <b>防御:</b> 防御力个D6→成功数</div><div>🔹 <b>伤害:</b> 攻值-防值，先扣护甲</div><div>🔹 <b>每轮:</b> 所有人防御力-1</div><div>🔹 <b>固体:</b> 距离1(4格) | <b>液体:</b> 距离2+ (每超1格攻-2)</div><div>🔹 <b>糖果:</b> 检定降1级 / 战斗+1攻防值 (最多3)</div>
+                            </div>
+                        </div>
+                        <div className="bg-white border-2 border-caramel p-3 shadow-hard">
+                            <div className="text-sm font-black mb-2">🍞 食物特性示例</div>
+                            {FOOD_EXAMPLES.map((ex,i)=><div key={i} className="py-1 border-b border-gray-100 text-xs"><span className="font-bold">{ex.food}</span> · <span className={ex.type==='被动'?'text-golden':'text-ocean'}>{ex.type}</span> <span className="text-strawberry">{ex.name}:</span> {ex.desc}</div>)}
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
         function App() {
+            const loadState = () => { try { const s = localStorage.getItem('bks-save'); if(s){ return JSON.parse(s); } } catch(e){} return null; };
+            const saved = useRef(loadState());
             const [view, setView] = useState('setup');
-            const [characters, setCharacters] = useState([]);
-            const [logs, setLogs] = useState([]);
+            const [characters, setCharacters] = useState(saved.current?.characters || []);
+            const [logs, setLogs] = useState(saved.current?.logs || []);
+            useEffect(() => { try { localStorage.setItem('bks-save', JSON.stringify({characters,logs})); } catch(e){} }, [characters, logs]);
             const [history, setHistory] = useState([]);
             const [toasts, setToasts] = useState([]);
 
@@ -426,7 +556,7 @@
                 reader.onload = (e) => { try { const d = JSON.parse(e.target.result); if(d.characters){setCharacters(d.characters);setLogs(d.logs||[]);addLog(`📂 已加载:${d.name}`,'system');showToast(`已加载:${d.name}`);} } catch(err) { alert('格式错误'); } };
                 reader.readAsText(file);
             };
-            const resetAll = () => { if(confirm('确认清空所有数据？')){setCharacters([]);setLogs([]);setHistory([]);showToast('已清空','error');} };
+            const resetAll = () => { if(confirm('确认清空所有数据？')){setCharacters([]);setLogs([]);setHistory([]);localStorage.removeItem('bks-save');showToast('已清空','error');} };
             const newCombat = () => { setCharacters(p=>p.map(c=>({...c,isRetreated:false,armor:0,initiative:0,actionUsed:{move:false,standard:false,reaction:false},hp:c.maxHp,foodTrait:{...c.foodTrait,cooldownRemaining:0}}))); setLogs([]); };
 
             return (
@@ -435,8 +565,8 @@
                     <main style={{flex:1,overflow:'hidden'}}>
                         {view==='setup' && <SetupModule characters={characters} setCharacters={setCharacters} updateChar={updateChar} exportSave={exportSave} importSave={importSave} resetAll={resetAll} />}
                         {view==='combat' && <CombatModule characters={characters} updateChar={updateChar} addCharacter={addCharacter} logs={logs} addLog={addLog} exportLogsToTxt={()=>{}} endCombat={()=>{}} newCombat={newCombat} />}
-                        {view==='check' && <div className="flex items-center justify-center h-full text-gray-400 text-lg">🎲 检定模块 (开发中)</div>}
-                        {view==='reference' && <div className="flex items-center justify-center h-full text-gray-400 text-lg">📖 规则速查 (开发中)</div>}
+                        {view==='check' && <CheckModule characters={characters} />}
+                        {view==='reference' && <ReferenceModule />}
                     </main>
                     <div style={{position:'fixed',top:8,right:8,zIndex:9999}}>
                         {toasts.map(t=>(<div key={t.id} className="bg-matcha text-white px-3 py-2 font-bold text-sm shadow-hard-sm border-2 border-caramel mb-1 cursor-pointer" onClick={()=>removeToast(t.id)}>{t.msg}</div>))}
