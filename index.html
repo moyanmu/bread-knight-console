@@ -1200,9 +1200,435 @@
         }
 
         // =====================================================
-        // 战斗模块 - 占位 (后续Phase实现)
+        // 战斗模块
         // =====================================================
-        function CombatModule({ characters, updateChar, addCharacter, logs, addLog, hpMultiplier, exportLogsToTxt, endCombat, newCombat }) {
+        function CombatModule({ characters, updateChar, addCharacter, logs, addLog, exportLogsToTxt, endCombat, newCombat }) {
+            const [combatStarted, setCombatStarted] = useState(false);
+            const [initiativeOrder, setInitiativeOrder] = useState([]);
+            const [round, setRound] = useState(1);
+            const [turnIndex, setTurnIndex] = useState(0);
+            const [phase, setPhase] = useState('pre_combat');
+            const [defPenalty, setDefPenalty] = useState(0);
+            const [gridSize] = useState({ w: 8, h: 8 });
+            const [positions, setPositions] = useState({});
+            const [selectedAction, setSelectedAction] = useState(null);
+            const [placingCharId, setPlacingCharId] = useState(null);
+            const logRef = useRef(null);
+
+            useEffect(() => { if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight; }, [logs]);
+
+            const combatants = useMemo(() => characters.filter(c => !c.isRetreated), [characters]);
+
+            // Get effective def (with round penalty)
+            const getEffectiveDef = (c) => Math.max(0, (c.def || 2) - defPenalty);
+
+            const currentActor = initiativeOrder[turnIndex]
+                ? (characters.find(c => c.id === initiativeOrder[turnIndex].id) || null)
+                : null;
+
+            // Place character on grid
+            const placeOnGrid = (charId, x, y) => {
+                setPositions(prev => ({ ...prev, [charId]: { x, y } }));
+            };
+
+            // BFS move range
+            const getMoveRange = (cx, cy, spd) => {
+                const reachable = new Set();
+                const occupied = {};
+                Object.entries(positions).forEach(([id, pos]) => { occupied[`${pos.x},${pos.y}`] = id; });
+                const queue = [[cx, cy, 0]];
+                const visited = new Set([`${cx},${cy}`]);
+                while (queue.length > 0) {
+                    const [x, y, dist] = queue.shift();
+                    if (dist > 0) reachable.add(`${x},${y}`);
+                    if (dist < spd) {
+                        [[0,1],[0,-1],[1,0],[-1,0]].forEach(([dx, dy]) => {
+                            const nx = x + dx, ny = y + dy;
+                            const key = `${nx},${ny}`;
+                            if (nx >= 0 && nx < gridSize.w && ny >= 0 && ny < gridSize.h && !visited.has(key)) {
+                                visited.add(key);
+                                if (!occupied[key] || occupied[key] === currentActor?.id) queue.push([nx, ny, dist + 1]);
+                            }
+                        });
+                    }
+                }
+                return reachable;
+            };
+
+            // Attack range
+            const getAttackRange = (cx, cy, foodType) => {
+                const targets = new Set();
+                if (foodType === 'solid') {
+                    [[0,1],[0,-1],[1,0],[-1,0]].forEach(([dx, dy]) => {
+                        const nx = cx + dx, ny = cy + dy;
+                        if (nx >= 0 && nx < gridSize.w && ny >= 0 && ny < gridSize.h) targets.add(`${nx},${ny}`);
+                    });
+                } else {
+                    for (let x = 0; x < gridSize.w; x++) {
+                        for (let y = 0; y < gridSize.h; y++) {
+                            if (Math.abs(x - cx) + Math.abs(y - cy) >= 2) targets.add(`${x},${y}`);
+                        }
+                    }
+                }
+                return targets;
+            };
+
+            const moveRange = combatStarted && currentActor && selectedAction === 'move'
+                ? getMoveRange(positions[currentActor.id]?.x || 0, positions[currentActor.id]?.y || 0, currentActor.spd || 3)
+                : new Set();
+            const attackRange = combatStarted && currentActor && selectedAction === 'attack'
+                ? getAttackRange(positions[currentActor.id]?.x || 0, positions[currentActor.id]?.y || 0, currentActor.foodType || 'solid')
+                : new Set();
+
+            // Start combat
+            const startCombat = () => {
+                if (combatants.length < 2) return;
+                const order = combatants.map(c => ({
+                    ...c,
+                    initiative: rollD6() + (c.spd || 3),
+                }));
+                order.sort((a, b) => {
+                    if (b.initiative !== a.initiative) return b.initiative - a.initiative;
+                    if ((b.spd || 3) !== (a.spd || 3)) return (b.spd || 3) - (a.spd || 3);
+                    return a.type === 'player' ? -1 : 1;
+                });
+                order.forEach(c => {
+                    if (c.foodType === 'solid') updateChar(c.id, { armor: (c.def || 2) });
+                });
+                setInitiativeOrder(order);
+                setRound(1);
+                setTurnIndex(0);
+                setDefPenalty(0);
+                setPhase('playing');
+                setCombatStarted(true);
+                setPlacingCharId(null);
+                setSelectedAction(null);
+                addLog('⚔️ 战斗开始！', 'system');
+                addLog(`📋 先攻: ${order.map(c => `${c.name}(${c.initiative})`).join(' → ')}`, 'system');
+            };
+
+            // Next turn
+            const nextTurn = () => {
+                const nextIndex = turnIndex + 1;
+                if (nextIndex >= initiativeOrder.length) {
+                    setDefPenalty(p => p + 1);
+                    setRound(r => r + 1);
+                    setTurnIndex(0);
+                    initiativeOrder.forEach(c => {
+                        updateChar(c.id, { actionUsed: { move: false, standard: false, reaction: false } });
+                    });
+                    addLog(`📅 第 ${round + 1} 轮 — 所有人防御力-1 (累计${defPenalty + 1})`, 'system');
+                } else {
+                    setTurnIndex(nextIndex);
+                }
+                setSelectedAction(null);
+            };
+
+            // Handle attack
+            const handleAttack = (targetId) => {
+                if (!currentActor) return;
+                const attacker = currentActor;
+                const defender = characters.find(c => c.id === targetId);
+                if (!defender || defender.isRetreated || defender.hp <= 0) return;
+
+                const aPos = positions[attacker.id] || { x: 0, y: 0 };
+                const dPos = positions[targetId] || { x: 0, y: 0 };
+                const dist = Math.abs(aPos.x - dPos.x) + Math.abs(aPos.y - dPos.y);
+                let atkPenalty = (attacker.foodType === 'liquid' && dist > 3) ? (dist - 3) : 0;
+                const effAtk = Math.max(1, (attacker.atk || 2) - atkPenalty);
+                const effDef = getEffectiveDef(defender);
+
+                const atkResult = rollDicePool(effAtk);
+                const defResult = rollDicePool(effDef);
+
+                addLog(`⚔️ ${attacker.name} → ${defender.name}`, 'attack');
+                if (atkPenalty > 0) addLog(`📏 距离${dist}格，攻击-${atkPenalty}(实${effAtk}骰)`, 'system');
+                addLog(`🎲 攻击: [${atkResult.rolls.join(',')}] ${atkResult.successes}成功`, 'roll');
+                addLog(`🛡️ 防御: [${defResult.rolls.join(',')}] ${defResult.successes}成功`, 'roll');
+
+                const rawDmg = Math.max(0, atkResult.successes - defResult.successes);
+                if (rawDmg <= 0) {
+                    addLog('💨 完全格挡！', 'system');
+                } else {
+                    let remaining = rawDmg;
+                    let armorAbsorbed = 0;
+                    if (defender.armor > 0) {
+                        armorAbsorbed = Math.min(defender.armor, remaining);
+                        remaining -= armorAbsorbed;
+                        updateChar(targetId, { armor: defender.armor - armorAbsorbed });
+                    }
+                    const newHp = Math.max(0, defender.hp - remaining);
+                    updateChar(targetId, { hp: newHp });
+                    if (armorAbsorbed > 0) addLog(`🛡️ 护甲-${armorAbsorbed}`, 'system');
+                    addLog(`💥 ${defender.name} -${rawDmg} HP [${defender.hp}→${newHp}]`, 'damage');
+
+                    if (newHp <= 0) {
+                        if (defender.type === 'player') {
+                            addLog(`💫 ${defender.name} 退出战斗！`, 'system');
+                            updateChar(targetId, { isRetreated: true });
+                        } else {
+                            addLog(`💀 ${defender.name} 被击倒！`, 'system');
+                            updateChar(targetId, { isRetreated: true });
+                        }
+                    }
+                }
+
+                updateChar(attacker.id, { actionUsed: { move: attacker.actionUsed?.move || false, standard: true, reaction: false } });
+                setSelectedAction(null);
+
+                // Check battle end
+                const activePlayers = characters.filter(c => c.type === 'player' && !c.isRetreated && c.hp > 0);
+                const activeEnemies = characters.filter(c => c.type === 'enemy' && !c.isRetreated && c.hp > 0);
+                if (activeEnemies.length === 0) { addLog('🎉 勇士获胜！', 'system'); setPhase('finished'); setCombatStarted(false); return; }
+                if (activePlayers.length === 0) { addLog('💔 战斗失败...', 'system'); setPhase('finished'); setCombatStarted(false); return; }
+                nextTurn();
+            };
+
+            // Render a single grid cell
+            const renderCell = (x, y) => {
+                const key = `${x},${y}`;
+                const posMap = {};
+                Object.entries(positions).forEach(([id, pos]) => { posMap[`${pos.x},${pos.y}`] = id; });
+                const charId = posMap[key];
+                const charOnCell = charId ? (characters.find(c => c.id === charId) || initiativeOrder.find(c => c.id === charId)) : null;
+                const isMoveDest = moveRange.has(key);
+                const isAtkDest = attackRange.has(key);
+                const isValidTarget = isAtkDest && charOnCell && charOnCell.id !== currentActor?.id && !charOnCell.isRetreated && charOnCell.hp > 0;
+
+                let cls = 'grid-cell';
+                if (isValidTarget) cls += ' valid-target';
+                else if (isAtkDest) cls += ' attack-range';
+                else if (isMoveDest) cls += ' move-range';
+
+                return (
+                    <div key={key} className={cls}
+                        style={{ gridColumn: x + 1, gridRow: y + 1 }}
+                        onClick={() => {
+                            if (!combatStarted && placingCharId && !charOnCell) {
+                                placeOnGrid(placingCharId, x, y);
+                                setPlacingCharId(null);
+                            }
+                            if (combatStarted && selectedAction === 'move' && isMoveDest && currentActor) {
+                                placeOnGrid(currentActor.id, x, y);
+                                updateChar(currentActor.id, { actionUsed: { move: true, standard: currentActor.actionUsed?.standard || false, reaction: false } });
+                                setSelectedAction(null);
+                                addLog(`🚶 ${currentActor.name} → (${x},${y})`, 'system');
+                            }
+                            if (combatStarted && selectedAction === 'attack' && isValidTarget && charId) {
+                                handleAttack(charId);
+                            }
+                        }}>
+                        {charOnCell && (
+                            <div className={`token-piece ${charOnCell.type === 'player' ? 'player-token' : 'enemy-token'} ${charOnCell.id === currentActor?.id ? 'current-turn' : ''}`}
+                                title={`${charOnCell.name} | ATK:${charOnCell.atk} DEF:${charOnCell.def} SPD:${charOnCell.spd} HP:${charOnCell.hp}/${charOnCell.maxHp} 护甲:${charOnCell.armor || 0}`}>
+                                {charOnCell.name[0]}
+                            </div>
+                        )}
+                    </div>
+                );
+            };
+
+            // =========== PRE-COMBAT VIEW ===========
+            if (!combatStarted && phase !== 'finished') {
+                const cells = [];
+                for (let y = 0; y < gridSize.h; y++)
+                    for (let x = 0; x < gridSize.w; x++)
+                        cells.push(renderCell(x, y));
+
+                return (
+                    <div className="h-full overflow-y-auto">
+                        <div className="flex flex-col items-center justify-center min-h-full p-4">
+                            <div className="text-center max-w-lg w-full">
+                                <div className="text-5xl mb-3">⚔️</div>
+                                <div className="text-xl font-black mb-1">战斗控制台</div>
+                                <div className="text-xs text-gray-400 mb-5">
+                                    {characters.length === 0 ? '请先在"角色管理"中创建角色' : '将角色放到网格上，然后开始战斗'}
+                                </div>
+
+                                <div className="mb-5">
+                                    <div className="text-xs font-black text-caramel mb-2">
+                                        🗺️ 布阵网格
+                                        {placingCharId && <span className="text-mint ml-2">← 点击格子放置角色</span>}
+                                    </div>
+                                    <div className="inline-block">
+                                        <div className="grid-map" style={{
+                                            display: 'grid',
+                                            gridTemplateColumns: `repeat(${gridSize.w}, 44px)`,
+                                            gridTemplateRows: `repeat(${gridSize.h}, 44px)`,
+                                        }}>
+                                            {cells}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="flex flex-wrap gap-2 justify-center mb-4">
+                                    {characters.filter(c => !c.isRetreated).map(c => (
+                                        <button key={c.id}
+                                            className={`btn btn-sm ${c.type === 'enemy' ? 'btn-danger' : ''} ${placingCharId === c.id ? 'bg-mint' : ''}`}
+                                            onClick={() => setPlacingCharId(placingCharId === c.id ? null : c.id)}>
+                                            {placingCharId === c.id ? '📍' : ''} {c.name}
+                                            <span className="text-[9px] ml-1">({c.hp}HP)</span>
+                                        </button>
+                                    ))}
+                                    {characters.length === 0 && (
+                                        <span className="text-sm text-gray-400">暂无角色</span>
+                                    )}
+                                </div>
+
+                                {Object.keys(positions).length > 0 && (
+                                    <button className="btn btn-sm mb-2" onClick={() => setPositions({})}>🔄 清空网格</button>
+                                )}
+
+                                <div className="mt-2">
+                                    <button className="btn btn-primary btn-lg"
+                                        onClick={startCombat}
+                                        disabled={characters.filter(c => !c.isRetreated).length < 2}>
+                                        ⚔️ 开始战斗 ({characters.filter(c => !c.isRetreated).length}人参战)
+                                    </button>
+                                    {characters.filter(c => !c.isRetreated).length < 2 && (
+                                        <div className="text-xs text-strawberry mt-1">需要至少2名角色参战</div>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            // =========== FINISHED VIEW ===========
+            if (phase === 'finished') {
+                return (
+                    <div className="flex items-center justify-center h-full">
+                        <div className="text-center">
+                            <div className="text-6xl mb-4">🏆</div>
+                            <div className="text-xl font-black mb-4">战斗结束</div>
+                            <div className="flex gap-3 justify-center">
+                                <button className="btn btn-primary" onClick={() => {
+                                    newCombat();
+                                    setCombatStarted(false); setPhase('pre_combat');
+                                    setDefPenalty(0); setTurnIndex(0); setRound(1);
+                                    setInitiativeOrder([]); setSelectedAction(null); setPositions({});
+                                }}>🔄 新战斗</button>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            // =========== ACTIVE COMBAT VIEW ===========
+            const cells = [];
+            for (let y = 0; y < gridSize.h; y++)
+                for (let x = 0; x < gridSize.w; x++)
+                    cells.push(renderCell(x, y));
+
+            return (
+                <div className="combat-grid">
+                    {/* Left - Initiative */}
+                    <div className="panel-left">
+                        <div className="p-3 border-b-2 border-caramel">
+                            <div className="text-sm font-black">📋 行动次序</div>
+                            <div className="flex items-center gap-2 mt-1">
+                                <span className="font-mono text-lg font-black">第{round}轮</span>
+                                <span className="text-[10px] text-strawberry">防御-{defPenalty}</span>
+                            </div>
+                        </div>
+                        <div className="panel-scroll flex-1">
+                            {initiativeOrder.map((entry, i) => {
+                                const c = characters.find(ch => ch.id === entry.id) || entry;
+                                const active = !c.isRetreated && c.hp > 0;
+                                return (
+                                    <div key={entry.id} className={`px-3 py-2 border-b border-gray-100 text-sm
+                                        ${!active ? 'opacity-30 line-through' : ''}
+                                        ${i === turnIndex ? 'bg-golden/20 border-l-4 border-l-golden' : ''}
+                                        ${c.type === 'enemy' ? 'bg-red-50' : ''}`}>
+                                        <div className="flex items-center gap-2">
+                                            <span className="font-mono text-xs w-5">{i + 1}</span>
+                                            <span className="font-bold truncate text-xs flex-1">{c.name}</span>
+                                            <span className={`font-mono text-xs font-bold ${c.hp <= 2 ? 'text-strawberry' : ''}`}>
+                                                {c.hp}/{c.maxHp}
+                                            </span>
+                                        </div>
+                                        <div className="flex gap-2 text-[9px] text-gray-400 mt-0.5 ml-7">
+                                            <span>防:{getEffectiveDef(c)}</span>
+                                            {c.armor > 0 && <span>🛡️{c.armor}</span>}
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                        <div className="p-2 border-t-2 border-caramel">
+                            <button className="btn btn-sm btn-danger w-full" onClick={() => { setPhase('finished'); setCombatStarted(false); addLog('🏁 手动结束战斗', 'system'); }}>
+                                🏁 结束战斗
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Center - Grid + Actions */}
+                    <div className="panel-center">
+                        <div className="p-2 border-b-2 border-caramel bg-white text-xs font-black text-center">
+                            🎯 当前: {currentActor ? `${currentActor.name} (移:${currentActor.actionUsed?.move ? '✗' : '✓'} 动:${currentActor.actionUsed?.standard ? '✗' : '✓'}) 🍬×${currentActor.candies || 0}` : '—'}
+                        </div>
+                        <div className="flex-1 flex items-center justify-center p-2 overflow-auto">
+                            <div className="grid-map" style={{
+                                display: 'grid',
+                                gridTemplateColumns: `repeat(${gridSize.w}, minmax(36px, 52px))`,
+                                gridTemplateRows: `repeat(${gridSize.h}, minmax(36px, 52px))`,
+                            }}>
+                                {cells}
+                            </div>
+                        </div>
+                        <div className="p-2 border-t-2 border-caramel bg-white flex gap-1 flex-wrap justify-center">
+                            <button className={`btn btn-sm ${selectedAction === 'move' ? 'bg-mint' : ''}`}
+                                onClick={() => setSelectedAction(selectedAction === 'move' ? null : 'move')}
+                                disabled={!currentActor || currentActor?.actionUsed?.move}>
+                                🚶 移动
+                            </button>
+                            <button className={`btn btn-sm ${selectedAction === 'attack' ? 'bg-strawberry text-white' : ''}`}
+                                onClick={() => setSelectedAction(selectedAction === 'attack' ? null : 'attack')}
+                                disabled={!currentActor || currentActor?.actionUsed?.standard}>
+                                ⚔️ 攻击
+                            </button>
+                            <button className="btn btn-sm"
+                                disabled={!currentActor || currentActor?.actionUsed?.standard || !currentActor?.foodTrait?.name}
+                                onClick={() => {
+                                    addLog(`✨ ${currentActor.name} 使用 [${currentActor.foodTrait.name}]`, 'system');
+                                    updateChar(currentActor.id, { actionUsed: {...currentActor.actionUsed, standard: true} });
+                                }}
+                                title={currentActor?.foodTrait?.name || '无特性'}>
+                                ✨ 特性
+                            </button>
+                            <button className="btn btn-sm"
+                                disabled={!currentActor || (currentActor?.candies || 0) <= 0}
+                                onClick={() => {
+                                    updateChar(currentActor.id, { candies: Math.max(0, (currentActor.candies || 0) - 1) });
+                                    addLog(`🍬 ${currentActor.name} 使用小糖果 (剩余${(currentActor.candies || 0) - 1})`, 'system');
+                                }}>
+                                🍬 糖果
+                            </button>
+                            <button className="btn btn-sm btn-primary" onClick={nextTurn}>
+                                ⏭️ 结束
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Right - Log */}
+                    <div className="panel-right">
+                        <div className="p-3 border-b-2 border-caramel text-sm font-black">📜 战斗日志</div>
+                        <div className="log-scroll-area" ref={logRef}>
+                            {logs.map((l, i) => (
+                                <div key={i} className={`mb-0.5 ${
+                                    l.type === 'damage' ? 'text-strawberry font-bold' :
+                                    l.type === 'system' ? 'text-gray-400' :
+                                    l.type === 'roll' ? 'text-ocean' :
+                                    l.type === 'attack' ? 'text-golden font-bold' : ''
+                                }`}>{l.text}</div>
+                            ))}
+                            {logs.length === 0 && <div className="text-gray-300 text-xs">战斗日志...</div>}
+                        </div>
+                    </div>
+                </div>
+            );
+        }
             const [combatStarted, setCombatStarted] = useState(false);
             const [initiativeOrder, setInitiativeOrder] = useState([]);
             const [round, setRound] = useState(1);
