@@ -2,19 +2,13 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>面包骑士物语 战斗控制台 v1.0</title>
-
-    <!-- Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Noto+Sans+SC:wght@400;700;900&display=swap" rel="stylesheet">
-
     <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
     <script src="https://cdn.tailwindcss.com"></script>
-
     <script>
         tailwind.config = {
             theme: {
@@ -24,704 +18,63 @@
                         mono: ['"JetBrains Mono"', 'monospace'],
                     },
                     colors: {
-                        cream: '#FFF8F0',
-                        caramel: '#3D2B1F',
-                        strawberry: '#E85D75',
-                        mint: '#4ECDC4',
-                        golden: '#F7B731',
-                        ocean: '#45B7D1',
-                        matcha: '#7BC67E',
-                        candy: '#FF6B6B',
-                        vanilla: '#FFF3E0',
+                        cream: '#FFF8F0', caramel: '#3D2B1F',
+                        strawberry: '#E85D75', mint: '#4ECDC4',
+                        golden: '#F7B731', ocean: '#45B7D1',
                     },
                     boxShadow: {
                         'hard': '6px 6px 0px 0px #3D2B1F',
                         'hard-sm': '3px 3px 0px 0px #3D2B1F',
-                        'hard-hover': '2px 2px 0px 0px #3D2B1F',
-                        'hard-strawberry': '6px 6px 0px 0px #E85D75',
-                        'hard-mint': '6px 6px 0px 0px #4ECDC4',
                     }
                 }
             }
         }
     </script>
-
     <style>
-        /* =====================================================
-           CANDY NEO-BRUTALISM — 糖果新粗野主义
-           面包骑士物语 战斗控制台 v1.0
-           ===================================================== */
-
-        * {
-            box-sizing: border-box;
-            border-radius: 0 !important;
-            -webkit-tap-highlight-color: transparent;
-        }
-
-        html, body {
-            height: 100vh;
-            height: 100dvh;
-            width: 100vw;
-            margin: 0;
-            padding: 0;
-            overflow: hidden;
-            position: fixed;
-            overscroll-behavior: none;
-            font-family: "Noto Sans SC", -apple-system, sans-serif;
-            color: #3D2B1F;
-            background-color: #FFF8F0;
-        }
-
-        .tracking-cjk { letter-spacing: 0.05em; }
-        .font-num { font-family: 'JetBrains Mono', monospace; letter-spacing: -0.5px; }
-
-        #root {
-            height: 100%;
-            width: 100%;
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
-        }
-
-        .main-layout {
-            height: 100%;
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-        }
-
+        * { box-sizing: border-box; border-radius: 0 !important; }
+        html, body { height: 100vh; margin: 0; padding: 0; overflow: hidden; position: fixed; font-family: "Noto Sans SC", sans-serif; color: #3D2B1F; background: #FFF8F0; }
+        #root { height: 100%; width: 100%; overflow: hidden; display: flex; flex-direction: column; }
         header { flex: 0 0 52px; }
-
-        main {
-            flex: 1;
-            overflow: hidden;
-            position: relative;
-            height: calc(100% - 52px);
-            display: flex;
-            flex-direction: column;
-            min-height: 0;
-        }
-
-        /* =====================================================
-           三栏布局 - 战斗指挥台
-           ===================================================== */
-        .combat-grid {
-            display: grid;
-            grid-template-columns: 260px 1fr 300px;
-            height: 100%;
-            overflow: hidden;
-            background: #FFF8F0;
-        }
-
-        .panel-scroll {
-            height: 100%;
-            overflow-y: auto;
-            -webkit-overflow-scrolling: touch;
-            overscroll-behavior: contain;
-        }
-
-        .panel-left {
-            background-color: #fff;
-            border-right: 2px solid #3D2B1F;
-            display: flex;
-            flex-direction: column;
-        }
-
-        .panel-right {
-            background-color: #fff;
-            border-left: 2px solid #3D2B1F;
-            display: flex;
-            flex-direction: column;
-            height: 100%;
-            overflow: hidden;
-        }
-
-        .log-scroll-area {
-            flex: 1;
-            overflow-y: auto;
-            padding: 10px;
-            -webkit-overflow-scrolling: touch;
-            background: #FFF8F0;
-            font-family: "JetBrains Mono", monospace;
-            font-size: 11px;
-            line-height: 1.6;
-        }
-
-        .panel-center {
-            position: relative;
-            background-color: #FFF8F0;
-            display: flex;
-            flex-direction: column;
-            height: 100%;
-            overflow: hidden;
-        }
-
-        /* =====================================================
-           设置页面布局
-           ===================================================== */
-        .setup-grid {
-            display: flex;
-            height: 100%;
-            overflow: hidden;
-            flex-direction: row;
-        }
-
-        .setup-sidebar {
-            width: 240px;
-            background-color: #fff;
-            flex-shrink: 0;
-            height: 100%;
-            overflow-y: auto;
-            border-right: 2px solid #3D2B1F;
-        }
-
-        .setup-content {
-            flex: 1;
-            background-color: #FFF8F0;
-            height: 100%;
-            overflow-y: auto;
-        }
-
-        /* =====================================================
-           角色卡片
-           ===================================================== */
-        .char-card {
-            cursor: pointer;
-            border: 2px solid transparent;
-            transition: all 0.15s;
-            position: relative;
-        }
-        .char-card:hover {
-            border-color: #3D2B1F;
-            box-shadow: 3px 3px 0px 0px #3D2B1F;
-            transform: translate(-1px, -1px);
-        }
-        .char-card.selected {
-            border-color: #3D2B1F;
-            box-shadow: 3px 3px 0px 0px #3D2B1F;
-            background: #FFF3E0;
-        }
-        .faction-strip-player {
-            border-left: 4px solid #F7B731;
-        }
-        .faction-strip-enemy {
-            border-left: 4px solid #E85D75;
-        }
-
-        /* 棋子Token */
-        .token-piece {
-            width: 52px;
-            height: 52px;
-            border: 2px solid #3D2B1F;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 10px;
-            font-weight: 900;
-            text-align: center;
-            cursor: grab;
-            user-select: none;
-            box-shadow: 3px 3px 0px 0px #3D2B1F;
-            transition: transform 0.1s, box-shadow 0.1s;
-            position: relative;
-        }
-        .token-piece:active {
-            cursor: grabbing;
-            transform: scale(1.1);
-        }
-        .token-piece.player-token {
-            background: #F7B731;
-            color: #3D2B1F;
-        }
-        .token-piece.enemy-token {
-            background: #E85D75;
-            color: #fff;
-        }
-        .token-piece.current-turn {
-            box-shadow: 0 0 0 3px #4ECDC4, 4px 4px 0px 0px #3D2B1F;
-            animation: token-pulse 2s infinite;
-        }
-
-        @keyframes token-pulse {
-            0%, 100% { box-shadow: 0 0 0 3px #4ECDC4, 4px 4px 0px 0px #3D2B1F; }
-            50% { box-shadow: 0 0 0 6px #4ECDC4, 4px 4px 0px 0px #3D2B1F; }
-        }
-
-        /* =====================================================
-           网格地图
-           ===================================================== */
-        .grid-map {
-            display: grid;
-            gap: 2px;
-            background: #E8D5C4;
-            border: 2px solid #3D2B1F;
-            padding: 2px;
-            user-select: none;
-        }
-        .grid-cell {
-            aspect-ratio: 1;
-            background: #FFF8F0;
-            border: 1px solid #E8D5C4;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            position: relative;
-            transition: background 0.1s;
-            min-width: 0;
-            min-height: 0;
-        }
-        .grid-cell:hover {
-            background: #FFF3E0;
-        }
-        .grid-cell.move-range {
-            background: #E0F7FA;
-            border-color: #4ECDC4;
-        }
-        .grid-cell.attack-range {
-            background: #FFEBEE;
-            border-color: #E85D75;
-        }
-        .grid-cell.valid-target {
-            background: #FFE0B2;
-            border-color: #F7B731;
-            cursor: crosshair;
-        }
-
-        /* =====================================================
-           D6 骰子
-           ===================================================== */
-        .d6-die {
-            width: 44px;
-            height: 44px;
-            background: #fff;
-            border: 2px solid #3D2B1F;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 22px;
-            font-weight: 900;
-            font-family: 'JetBrains Mono', monospace;
-            box-shadow: 3px 3px 0px 0px #3D2B1F;
-            margin: 3px;
-            transition: all 0.2s;
-        }
-        .d6-die.success {
-            background: #FFF9C4;
-            border-color: #F7B731;
-            color: #F7B731;
-            box-shadow: 0 0 8px rgba(247, 183, 49, 0.5), 3px 3px 0px 0px #F7B731;
-        }
-        .d6-die.fail {
-            background: #f5f5f5;
-            color: #bbb;
-            border-color: #ddd;
-            box-shadow: 3px 3px 0px 0px #ddd;
-        }
-        .d6-die.rolling {
-            animation: dice-shake 0.1s infinite;
-        }
-
-        @keyframes dice-shake {
-            0% { transform: rotate(0deg) scale(1); }
-            25% { transform: rotate(-8deg) scale(1.05); }
-            75% { transform: rotate(8deg) scale(1.05); }
-            100% { transform: rotate(0deg) scale(1); }
-        }
-
-        /* =====================================================
-           按钮
-           ===================================================== */
+        main { flex: 1; overflow: hidden; }
         .btn {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 4px;
-            padding: 8px 16px;
-            font-family: "Noto Sans SC", sans-serif;
-            font-weight: 900;
-            font-size: 13px;
-            letter-spacing: 0.05em;
-            cursor: pointer;
-            transition: all 0.15s;
-            border: 2px solid #3D2B1F;
-            background: #fff;
-            color: #3D2B1F;
+            display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+            padding: 8px 16px; font-family: "Noto Sans SC", sans-serif; font-weight: 900;
+            font-size: 13px; cursor: pointer; transition: all 0.15s;
+            border: 2px solid #3D2B1F; background: #fff; color: #3D2B1F;
             box-shadow: 3px 3px 0px 0px #3D2B1F;
-            white-space: nowrap;
         }
-        .btn:hover {
-            transform: translate(-1px, -1px);
-            box-shadow: 4px 4px 0px 0px #3D2B1F;
-        }
-        .btn:active {
-            transform: translate(2px, 2px);
-            box-shadow: 1px 1px 0px 0px #3D2B1F;
-        }
-        .btn-primary {
-            background: #F7B731;
-            color: #3D2B1F;
-        }
-        .btn-danger {
-            background: #E85D75;
-            color: #fff;
-        }
-        .btn-mint {
-            background: #4ECDC4;
-            color: #3D2B1F;
-        }
-        .btn-sm {
-            padding: 4px 10px;
-            font-size: 11px;
-            box-shadow: 2px 2px 0px 0px #3D2B1F;
-        }
-        .btn-lg {
-            padding: 12px 24px;
-            font-size: 15px;
-            box-shadow: 4px 4px 0px 0px #3D2B1F;
-        }
-        .btn:disabled {
-            opacity: 0.4;
-            cursor: not-allowed;
-            pointer-events: none;
-        }
-
-        /* =====================================================
-           输入框
-           ===================================================== */
-        .input-field {
-            border: 2px solid #3D2B1F;
-            padding: 6px 10px;
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 13px;
-            background: #fff;
-            color: #3D2B1F;
-            outline: none;
-            width: 100%;
-        }
-        .input-field:focus {
-            box-shadow: 3px 3px 0px 0px #F7B731;
-            border-color: #F7B731;
-        }
-
-        /* =====================================================
-           Toast
-           ===================================================== */
-        .toast-enter {
-            animation: toast-in 0.3s ease-out;
-        }
-        @keyframes toast-in {
-            from { transform: translateY(-20px); opacity: 0; }
-            to { transform: translateY(0); opacity: 1; }
-        }
-
-        /* =====================================================
-           HP飘字
-           ===================================================== */
-        .hp-float {
-            position: absolute;
-            font-family: 'JetBrains Mono', monospace;
-            font-weight: 900;
-            font-size: 16px;
-            pointer-events: none;
-            animation: float-up 0.9s ease-out forwards;
-            z-index: 1000;
-        }
-        @keyframes float-up {
-            0% { transform: translateY(0); opacity: 1; }
-            100% { transform: translateY(-40px); opacity: 0; }
-        }
-
-        /* =====================================================
-           响应式
-           ===================================================== */
-        @media (max-width: 768px) {
-            .combat-grid {
-                grid-template-columns: 1fr;
-                grid-template-rows: 1fr 60px;
-            }
-            .panel-left, .panel-right {
-                display: none;
-            }
-            .mobile-tabs {
-                display: flex !important;
-            }
-            .setup-grid {
-                flex-direction: column;
-            }
-            .setup-sidebar {
-                width: 100%;
-                height: auto;
-                max-height: 40%;
-                border-right: none;
-                border-bottom: 2px solid #3D2B1F;
-            }
-            .token-piece {
-                width: 36px;
-                height: 36px;
-                font-size: 8px;
-            }
-            .d6-die {
-                width: 34px;
-                height: 34px;
-                font-size: 17px;
-            }
-        }
-        .mobile-tabs {
-            display: none !important;
-        }
-        @media (max-width: 768px) {
-            .mobile-tabs {
-                display: flex !important;
-            }
-        }
-
-        /* =====================================================
-           标签 / 徽章
-           ===================================================== */
-        .badge {
-            display: inline-block;
-            padding: 2px 8px;
-            font-size: 10px;
-            font-weight: 900;
-            letter-spacing: 0.05em;
-            border: 2px solid #3D2B1F;
-        }
-        .badge-solid { background: #F7B731; color: #3D2B1F; }
-        .badge-liquid { background: #45B7D1; color: #fff; }
-        .badge-normal { background: #E8D5C4; }
-        .badge-rare { background: #4ECDC4; color: #3D2B1F; }
-        .badge-legendary { background: #F7B731; color: #3D2B1F; }
-
-        /* 滚动条 */
-        ::-webkit-scrollbar { width: 6px; }
-        ::-webkit-scrollbar-track { background: #FFF8F0; }
-        ::-webkit-scrollbar-thumb { background: #3D2B1F; }
-
-        /* 选择框 */
-        select.input-field {
-            appearance: none;
-            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%233D2B1F' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
-            background-repeat: no-repeat;
-            background-position: right 8px center;
-            padding-right: 28px;
-        }
+        .btn:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0px 0px #3D2B1F; }
+        .btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0px 0px #3D2B1F; }
+        .btn-primary { background: #F7B731; }
+        .btn-sm { padding: 4px 10px; font-size: 11px; box-shadow: 2px 2px 0px 0px #3D2B1F; }
+        .input-field { border: 2px solid #3D2B1F; padding: 6px 10px; font-family: 'JetBrains Mono', monospace; font-size: 13px; background: #fff; color: #3D2B1F; outline: none; width: 100%; }
+        .input-field:focus { box-shadow: 3px 3px 0px 0px #F7B731; border-color: #F7B731; }
+        .grid-cell { aspect-ratio: 1; background: #FFF8F0; border: 1px solid #E8D5C4; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        .token-piece { width: 40px; height: 40px; border: 2px solid #3D2B1F; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 900; cursor: pointer; box-shadow: 3px 3px 0px 0px #3D2B1F; }
+        .player-token { background: #F7B731; color: #3D2B1F; }
+        .enemy-token { background: #E85D75; color: #fff; }
     </style>
 </head>
 <body>
     <div id="root"></div>
-
     <script type="text/babel">
-        const { useState, useEffect, useRef, useCallback, useMemo } = React;
-
-        // =====================================================
-        // 工具函数
-        // =====================================================
+        const { useState, useEffect, useRef, useMemo } = React;
         const generateId = () => Math.random().toString(36).substr(2, 9);
-
         const rollD6 = () => Math.floor(Math.random() * 6) + 1;
-        const isSuccess = (n) => n >= 5;
-        const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+        const rollDicePool = (count) => { const rolls = []; for (let i = 0; i < count; i++) rolls.push(rollD6()); return { rolls, successes: rolls.filter(r => r >= 5).length }; };
 
-        // D6骰子池掷骰
-        const rollDicePool = (count) => {
-            const rolls = [];
-            for (let i = 0; i < count; i++) rolls.push(rollD6());
-            return { rolls, successes: rolls.filter(r => r >= 5).length };
-        };
-
-        // 距离计算 (曼哈顿距离，适合网格)
-        const manhattanDist = (x1, y1, x2, y2) => Math.abs(x1 - x2) + Math.abs(y1 - y2);
-
-        // =====================================================
-        // 常量
-        // =====================================================
         const BASE_CHARACTER = {
             id: '', name: '', type: 'player',
-            atk: 2, def: 2, baseDef: 2, spd: 2, hp: 2, maxHp: 2,
-            armor: 0,
-            foodType: 'solid',
-            foodName: '',
-            foodQuality: 'normal',
+            atk: 2, def: 2, spd: 2, hp: 2, maxHp: 2, armor: 0,
+            foodType: 'solid', foodName: '', foodQuality: 'normal',
             foodTrait: { name: '', type: 'passive', desc: '', cooldown: 0, cooldownRemaining: 0 },
-            virtues: [], flaw: '',
-            candies: 0,
-            magicFoods: [],
-            gridX: 0, gridY: 0,
-            isProne: false, isRetreated: false,
-            initiative: 0,
-            actionUsed: { move: false, standard: false, reaction: false },
+            virtues: [], flaw: '', candies: 0, magicFoods: [],
+            gridX: 0, gridY: 0, isProne: false, isRetreated: false,
+            initiative: 0, actionUsed: { move: false, standard: false, reaction: false },
         };
 
-        // 购点表
-        const POINT_COST = { 2: 0, 3: 1, 4: 2, 5: 3, 6: 5, 7: 7 };
+        const POINT_COST = { 2:0, 3:1, 4:2, 5:3, 6:5, 7:7 };
 
-        // 食物品质奖励
-        const FOOD_QUALITY_BONUS = {
-            normal: { hpBonus: 2, attrPoints: 1 },
-            rare: { hpBonus: 3, attrPoints: 2 },
-            legendary: { hpBonus: 4, attrPoints: 3 },
-        };
-
-        // 预设属性分配
-        const PRESET_ATTRS = [6, 5, 4, 4];
-
-        // 检定难度
-        const CHECK_DIFFICULTIES = {
-            very_easy: { label: '非常容易', dice: 0, need: 0, desc: '无需检定' },
-            easy: { label: '容易', dice: 3, need: 1, desc: '3骰至少1成功' },
-            normal: { label: '一般', dice: 2, need: 1, desc: '2骰至少1成功' },
-            hard: { label: '困难', dice: 1, need: 1, desc: '1骰需要成功' },
-            extreme: { label: '极难', dice: 2, need: 2, desc: '2骰必须全成功' },
-            impossible: { label: '不可能', dice: 3, need: 3, desc: '3骰必须全成功' },
-        };
-
-        // 食物特性示例
-        const FOOD_TRAIT_EXAMPLES = [
-            { food: '面包', quality: '普通', name: '面包冲撞', type: '被动', desc: '在攻击前移动4格以上时，攻击力额外+2。' },
-            { food: '奶茶', quality: '普通', name: '奶茶铠甲', type: '主动', desc: '选择1名角色，获得1D6点护甲值。' },
-            { food: '柠檬水', quality: '普通', name: '下雨咯', type: '主动', desc: '使3×3范围内所有角色速度-2。' },
-            { food: '年糕', quality: '普通', name: '强力粘胶', type: '主动', desc: '选择1名角色丢出年糕，他进行一次困难程度的检定，若未通过会失去下个回合的行动。' },
-            { food: '板栗', quality: '普通', name: '栗子爆弹', type: '主动', desc: '失去所有的防御值，对2格以内所有角色造成等同于防御值的伤害（最多3点）。' },
-            { food: '榴莲', quality: '普通', name: '榴莲尖刺', type: '被动', desc: '任何近战攻击对榴莲造成伤害时会使伤害来源受1点伤害。' },
-            { food: '草莓', quality: '普通', name: '草莓治愈', type: '主动', desc: '恢复2×2方格中所有角色1D6点生命值（不可超过上限）。' },
-            { food: '黄油', quality: '普通', name: '黄油滑滑', type: '被动', desc: '在自己移动的最后3格轨迹内生成黄油地面，经过时需进行一般难度检定，失败则会滑倒。' },
-        ];
-
-        // =====================================================
-        // Toast 组件
-        // =====================================================
-        function Toast({ message, type = 'success', onClose }) {
-            useEffect(() => {
-                const t = setTimeout(onClose, 2000);
-                return () => clearTimeout(t);
-            }, []);
-            const bg = type === 'success' ? 'bg-matcha' : type === 'error' ? 'bg-strawberry' : 'bg-ocean';
-            return (
-                <div className={`toast-enter ${bg} text-white px-4 py-3 font-bold text-sm shadow-hard-sm border-2 border-caramel fixed top-4 right-4 z-[9999]`}
-                     onClick={onClose}>
-                    {message}
-                </div>
-            );
-        }
-
-        // =====================================================
-        // D6 骰子动画组件
-        // =====================================================
-        function DiceRoller({ diceCount, onComplete, label }) {
-            const [phase, setPhase] = useState('ready'); // ready | rolling | result
-            const [rolls, setRolls] = useState([]);
-            const [animFrame, setAnimFrame] = useState(0);
-
-            useEffect(() => {
-                if (phase === 'rolling') {
-                    if (animFrame < 10) {
-                        const t = setTimeout(() => {
-                            setRolls(Array.from({length: diceCount}, () => rollD6()));
-                            setAnimFrame(f => f + 1);
-                        }, 80);
-                        return () => clearTimeout(t);
-                    } else {
-                        const final = Array.from({length: diceCount}, () => rollD6());
-                        setRolls(final);
-                        setPhase('result');
-                        if (onComplete) onComplete(final);
-                    }
-                }
-            }, [phase, animFrame]);
-
-            const successes = rolls.filter(r => r >= 5).length;
-            const allSuccess = rolls.length > 0 && rolls.every(r => r >= 5);
-
-            return (
-                <div className="text-center">
-                    {label && <div className="text-xs font-black text-caramel mb-3 tracking-widest">{label}</div>}
-                    <div className="flex flex-wrap justify-center gap-1 mb-4">
-                        {phase === 'ready' && (
-                            <div className="text-gray-400 font-mono text-sm py-4">准备掷{diceCount}个D6...</div>
-                        )}
-                        {(phase === 'rolling' || phase === 'result') && rolls.map((r, i) => (
-                            <div key={i} className={`d6-die ${phase === 'rolling' ? 'rolling' : (r >= 5 ? 'success' : 'fail')}`}>
-                                {r}
-                            </div>
-                        ))}
-                    </div>
-                    {phase === 'result' && (
-                        <div className={`text-sm font-black ${allSuccess ? 'text-matcha' : successes > 0 ? 'text-golden' : 'text-strawberry'}`}>
-                            {successes} 成功 / {diceCount} 骰
-                            {successes > 0 ? ' ✓' : ' ✗'}
-                        </div>
-                    )}
-                    {phase === 'ready' && (
-                        <button className="btn btn-primary" onClick={() => { setPhase('rolling'); setAnimFrame(0); }}>
-                            🎲 掷骰
-                        </button>
-                    )}
-                    {phase === 'result' && (
-                        <button className="btn btn-sm" onClick={() => { setPhase('ready'); setRolls([]); setAnimFrame(0); }}>
-                            🔄 重掷
-                        </button>
-                    )}
-                </div>
-            );
-        }
-
-        // =====================================================
-        // 简易骰子弹窗 (覆盖层)
-        // =====================================================
-        function DiceOverlay({ diceCount, onClose, onComplete, title }) {
-            const [rolls, setRolls] = useState([]);
-            const [rolling, setRolling] = useState(false);
-            const [done, setDone] = useState(false);
-
-            const doRoll = () => {
-                setRolling(true);
-                let frame = 0;
-                const interval = setInterval(() => {
-                    setRolls(Array.from({length: diceCount}, () => rollD6()));
-                    frame++;
-                    if (frame >= 10) {
-                        clearInterval(interval);
-                        const final = Array.from({length: diceCount}, () => rollD6());
-                        setRolls(final);
-                        setRolling(false);
-                        setDone(true);
-                        if (onComplete) onComplete(final);
-                    }
-                }, 60);
-            };
-
-            const successes = rolls.filter(r => r >= 5).length;
-
-            return (
-                <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/30" onClick={(e) => { if (done) onClose(); }}>
-                    <div className="bg-white border-2 border-caramel p-8 w-[90%] max-w-[380px] text-center shadow-hard" onClick={e => e.stopPropagation()}>
-                        <div className="text-xs font-black text-caramel tracking-[0.2em] mb-4">{title || `掷 ${diceCount}D6`}</div>
-                        <div className="flex flex-wrap justify-center gap-2 my-6 min-h-[60px]">
-                            {rolls.map((r, i) => (
-                                <div key={i} className={`d6-die ${rolling ? 'rolling' : (r >= 5 ? 'success' : 'fail')}`}>{r}</div>
-                            ))}
-                            {rolls.length === 0 && <div className="text-gray-300 font-mono text-4xl">?</div>}
-                        </div>
-                        {done && (
-                            <div className={`text-lg font-black mb-4 ${successes > 0 ? 'text-golden' : 'text-strawberry'}`}>
-                                {successes} 成功
-                            </div>
-                        )}
-                        {!rolling && !done && (
-                            <button className="btn btn-primary btn-lg w-full" onClick={doRoll}>🎲 掷 骰</button>
-                        )}
-                        {done && (
-                            <button className="btn w-full" onClick={onClose}>确 认</button>
-                        )}
-                    </div>
-                </div>
-            );
-        }
-
-        // =====================================================
-        // Header 导航
-        // =====================================================
         function Header({ view, setView }) {
             const tabs = [
                 { id: 'setup', label: '🍞 角色管理' },
@@ -730,1569 +83,371 @@
                 { id: 'reference', label: '📖 规则' },
             ];
             return (
-                <header className="bg-white border-b-2 border-caramel flex items-center px-4 gap-1 overflow-x-auto flex-shrink-0">
-                    <div className="text-lg font-black tracking-[0.1em] mr-4 whitespace-nowrap hidden sm:block">
-                        🍞 面包骑士物语
-                    </div>
+                <header className="bg-white border-b-2 border-caramel flex items-center px-4 gap-1 flex-shrink-0">
+                    <div className="text-lg font-black tracking-[0.1em] mr-4 whitespace-nowrap">🍞 面包骑士物语</div>
                     {tabs.map(t => (
                         <button key={t.id}
-                            className={`px-4 py-3 text-sm font-black tracking-wide border-2 transition-all whitespace-nowrap
-                                ${view === t.id
-                                    ? 'bg-caramel text-white border-caramel shadow-hard-sm -mb-[2px]'
-                                    : 'border-transparent text-caramel hover:bg-vanilla'}`}
-                            onClick={() => setView(t.id)}
-                        >
+                            className={`px-4 py-3 text-sm font-black border-2 transition-all whitespace-nowrap ${view === t.id ? 'bg-caramel text-white shadow-hard-sm' : 'border-transparent text-caramel hover:bg-orange-50'}`}
+                            onClick={() => { console.log('Tab clicked:', t.id); setView(t.id); }}>
                             {t.label}
                         </button>
                     ))}
-                    <div className="ml-auto text-[10px] text-gray-400 font-mono hidden sm:block">v1.0</div>
                 </header>
             );
         }
 
-        // =====================================================
-        // 角色卡编辑器 (设置模块)
-        // =====================================================
-        function CharacterSheet({ char, updateChar, hpMultiplier }) {
-            const [editMode, setEditMode] = useState('stats'); // stats | food | trait | personality | inventory
-
-            const attrNames = [
-                { key: 'atk', label: '攻击力', emoji: '⚔️', desc: '伤害输出能力' },
-                { key: 'def', label: '防御力', emoji: '🛡️', desc: '格挡与护甲' },
-                { key: 'spd', label: '速度', emoji: '💨', desc: '移动与先攻' },
-                { key: 'hp', label: '生命值', emoji: '❤️', desc: '健康与活力' },
-            ];
-
-            const totalSpent = Object.values(POINT_COST).reduce((sum, cost, i) => {
-                const attrKeys = ['atk', 'def', 'spd', 'hp'];
-                const vals = [2,3,4,5,6,7];
-                return sum + (char[attrKeys.find(k => { /* find which attr has this value */ })] || 0);
-            }, 0);
-            // Calculate spent points properly
-            const calcSpentPoints = () => {
-                let spent = 0;
-                ['atk','def','spd','hp'].forEach(k => {
-                    spent += (POINT_COST[char[k]] || 0);
-                });
-                return spent;
-            };
-            const freePoints = 12 - calcSpentPoints();
-
-            const adjustAttr = (key, delta) => {
-                const current = char[key];
-                const newVal = clamp(current + delta, 2, 7);
-                const newSpent = calcSpentPoints() - (POINT_COST[current] || 0) + (POINT_COST[newVal] || 0);
-                if (newSpent > 12) return;
-                updateChar(char.id, { [key]: newVal });
-            };
-
-            const applyPreset = () => {
-                const preset = { atk: 6, def: 5, spd: 4, hp: 4 };
-                updateChar(char.id, preset);
-            };
-
-            const addVirtue = (v) => {
-                if (!v || char.virtues.length >= 2) return;
-                updateChar(char.id, { virtues: [...char.virtues, v] });
-            };
-            const removeVirtue = (i) => {
-                updateChar(char.id, { virtues: char.virtues.filter((_, idx) => idx !== i) });
-            };
-
-            const addMagicFood = () => {
-                const name = prompt('魔力食物名称:');
-                if (!name) return;
-                const quality = prompt('品质 (normal/rare/legendary):', 'normal') || 'normal';
-                updateChar(char.id, { magicFoods: [...char.magicFoods, { name, quality }] });
-            };
-            const removeMagicFood = (i) => {
-                updateChar(char.id, { magicFoods: char.magicFoods.filter((_, idx) => idx !== i) });
-            };
-
-            const tabs = [
-                { id: 'stats', label: '属性' },
-                { id: 'food', label: '附魔' },
-                { id: 'trait', label: '特性' },
-                { id: 'personality', label: '性格' },
-                { id: 'inventory', label: '食物库' },
-            ];
-
-            return (
-                <div className="p-6 max-w-2xl">
-                    <div className="flex items-center gap-4 mb-6">
-                        <input className="input-field text-xl font-black flex-1" value={char.name}
-                            onChange={e => updateChar(char.id, { name: e.target.value })}
-                            placeholder="角色名称" />
-                        <span className={`badge ${char.type === 'player' ? 'badge-solid' : 'badge-liquid'} text-sm px-3 py-1`}>
-                            {char.type === 'player' ? '🎖️ 勇士' : '👹 敌人'}
-                        </span>
-                    </div>
-
-                    {/* Edit mode tabs */}
-                    <div className="flex gap-1 mb-4 flex-wrap">
-                        {tabs.map(t => (
-                            <button key={t.id}
-                                className={`btn btn-sm ${editMode === t.id ? 'bg-caramel text-white' : ''}`}
-                                onClick={() => setEditMode(t.id)}>
-                                {t.label}
-                            </button>
-                        ))}
-                    </div>
-
-                    {/* 属性编辑 */}
-                    {editMode === 'stats' && (
-                        <div>
-                            <div className="flex items-center justify-between mb-4">
-                                <div className="text-xs font-black text-caramel tracking-widest">属性分配</div>
-                                <div className="flex items-center gap-2">
-                                    <span className={`font-mono text-sm font-bold ${freePoints < 0 ? 'text-strawberry' : 'text-matcha'}`}>
-                                        剩余: {freePoints} 点
-                                    </span>
-                                    <button className="btn btn-sm btn-mint" onClick={applyPreset}>📦 预设 6,5,4,4</button>
-                                </div>
-                            </div>
-                            <div className="space-y-3">
-                                {attrNames.map(attr => (
-                                    <div key={attr.key} className="flex items-center gap-3 bg-white border-2 border-caramel p-3 shadow-hard-sm">
-                                        <div className="text-xl">{attr.emoji}</div>
-                                        <div className="flex-1">
-                                            <div className="text-sm font-black">{attr.label}</div>
-                                            <div className="text-[10px] text-gray-400">{attr.desc}</div>
-                                        </div>
-                                        <button className="btn btn-sm w-8 h-8 p-0" onClick={() => adjustAttr(attr.key, -1)}>−</button>
-                                        <div className="font-mono text-2xl font-black w-8 text-center">{char[attr.key]}</div>
-                                        <button className="btn btn-sm w-8 h-8 p-0" onClick={() => adjustAttr(attr.key, 1)}>+</button>
-                                        <div className="text-[10px] text-gray-400 font-mono w-16 text-right">
-                                            {POINT_COST[char[attr.key]]}点
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                            <div className="mt-4 bg-vanilla border-2 border-caramel p-3 text-xs">
-                                <span className="font-black">📐 购点规则:</span> 初始2点，3-5每级1点，6-7每级2点，最高7。共12自由点。
-                            </div>
-                        </div>
-                    )}
-
-                    {/* 附魔食物编辑 */}
-                    {editMode === 'food' && (
-                        <div className="space-y-4">
-                            <div>
-                                <div className="text-xs font-black text-caramel mb-2">附魔食物名称</div>
-                                <input className="input-field" value={char.foodName}
-                                    onChange={e => updateChar(char.id, { foodName: e.target.value })}
-                                    placeholder="例如: 面包、奶茶、可乐..." />
-                            </div>
-                            <div className="grid grid-cols-2 gap-3">
-                                <div>
-                                    <div className="text-xs font-black text-caramel mb-2">食物类型</div>
-                                    <div className="flex gap-2">
-                                        <button className={`btn btn-sm flex-1 ${char.foodType === 'solid' ? 'bg-golden text-caramel' : ''}`}
-                                            onClick={() => updateChar(char.id, { foodType: 'solid' })}>
-                                            🍞 固体
-                                        </button>
-                                        <button className={`btn btn-sm flex-1 ${char.foodType === 'liquid' ? 'bg-ocean text-white' : ''}`}
-                                            onClick={() => updateChar(char.id, { foodType: 'liquid' })}>
-                                            🥤 液体
-                                        </button>
-                                    </div>
-                                    <div className="text-[10px] text-gray-400 mt-1">
-                                        {char.foodType === 'solid' ? '近战·距离1(4格)·战后获护甲' : '远程·距离2+·每超1格攻击力-2'}
-                                    </div>
-                                </div>
-                                <div>
-                                    <div className="text-xs font-black text-caramel mb-2">食物品质</div>
-                                    <select className="input-field"
-                                        value={char.foodQuality}
-                                        onChange={e => updateChar(char.id, { foodQuality: e.target.value })}>
-                                        <option value="normal">普通 (+2HP, +1属性)</option>
-                                        <option value="rare">稀有 (+3HP, +2属性)</option>
-                                        <option value="legendary">传说 (+4HP, +3属性)</option>
-                                    </select>
-                                </div>
-                            </div>
-                            <div className="bg-vanilla border-2 border-caramel p-3 text-xs">
-                                <span className="font-black">📦 品质奖励:</span> {
-                                    char.foodQuality === 'normal' ? '+2生命值, +1自由属性点' :
-                                    char.foodQuality === 'rare' ? '+3生命值, +2项不同属性各+1' :
-                                    '+4生命值, +3项属性各+1'
-                                }
-                            </div>
-                        </div>
-                    )}
-
-                    {/* 食物特性编辑 */}
-                    {editMode === 'trait' && (
-                        <div className="space-y-4">
-                            <div>
-                                <div className="text-xs font-black text-caramel mb-2">特性名称</div>
-                                <input className="input-field" value={char.foodTrait.name}
-                                    onChange={e => updateChar(char.id, { foodTrait: {...char.foodTrait, name: e.target.value} })}
-                                    placeholder="例如: 面包冲撞" />
-                            </div>
-                            <div>
-                                <div className="text-xs font-black text-caramel mb-2">特性类型</div>
-                                <div className="flex gap-2">
-                                    <button className={`btn btn-sm flex-1 ${char.foodTrait.type === 'passive' ? 'bg-golden text-caramel' : ''}`}
-                                        onClick={() => updateChar(char.id, { foodTrait: {...char.foodTrait, type: 'passive', cooldown: 0} })}>
-                                        🔁 被动 (永久)
-                                    </button>
-                                    <button className={`btn btn-sm flex-1 ${char.foodTrait.type === 'active' ? 'bg-ocean text-white' : ''}`}
-                                        onClick={() => updateChar(char.id, { foodTrait: {...char.foodTrait, type: 'active'} })}>
-                                        ⚡ 主动 (有冷却)
-                                    </button>
-                                </div>
-                            </div>
-                            {char.foodTrait.type === 'active' && (
-                                <div>
-                                    <div className="text-xs font-black text-caramel mb-2">冷却时间 (回合)</div>
-                                    <input className="input-field" type="number" min="1" max="10"
-                                        value={char.foodTrait.cooldown || 1}
-                                        onChange={e => updateChar(char.id, { foodTrait: {...char.foodTrait, cooldown: parseInt(e.target.value) || 1} })} />
-                                </div>
-                            )}
-                            <div>
-                                <div className="text-xs font-black text-caramel mb-2">特性描述</div>
-                                <textarea className="input-field h-20 resize-none"
-                                    value={char.foodTrait.desc}
-                                    onChange={e => updateChar(char.id, { foodTrait: {...char.foodTrait, desc: e.target.value} })}
-                                    placeholder="描述特性的效果..." />
-                            </div>
-                        </div>
-                    )}
-
-                    {/* 性格编辑 */}
-                    {editMode === 'personality' && (
-                        <div className="space-y-4">
-                            <div>
-                                <div className="text-xs font-black text-caramel mb-2">优点 (最多2个)</div>
-                                <div className="flex flex-wrap gap-2 mb-2">
-                                    {char.virtues.map((v, i) => (
-                                        <span key={i} className="badge badge-solid cursor-pointer" onClick={() => removeVirtue(i)}>
-                                            {v} ✕
-                                        </span>
-                                    ))}
-                                </div>
-                                {char.virtues.length < 2 && (
-                                    <div className="flex gap-2">
-                                        <input className="input-field flex-1" id="virtueInput" placeholder="输入优点..."
-                                            onKeyDown={e => { if (e.key === 'Enter') { addVirtue(e.target.value); e.target.value = ''; } }} />
-                                        <button className="btn btn-sm" onClick={() => {
-                                            const inp = document.getElementById('virtueInput');
-                                            if (inp) { addVirtue(inp.value); inp.value = ''; }
-                                        }}>+ 添加</button>
-                                    </div>
-                                )}
-                            </div>
-                            <div>
-                                <div className="text-xs font-black text-caramel mb-2">缺点 (1个)</div>
-                                <input className="input-field" value={char.flaw}
-                                    onChange={e => updateChar(char.id, { flaw: e.target.value })}
-                                    placeholder="例如: 鲁莽" />
-                            </div>
-                        </div>
-                    )}
-
-                    {/* 魔力食物库存 */}
-                    {editMode === 'inventory' && (
-                        <div className="space-y-3">
-                            <div className="flex items-center justify-between">
-                                <div className="text-xs font-black text-caramel">魔力食物库存 ({char.magicFoods.length}/8)</div>
-                                <button className="btn btn-sm btn-primary" onClick={addMagicFood} disabled={char.magicFoods.length >= 8}>
-                                    + 添加魔力食物
-                                </button>
-                            </div>
-                            {char.magicFoods.length === 0 && (
-                                <div className="text-sm text-gray-400 py-6 text-center border-2 border-dashed border-gray-300">
-                                    还没有魔力食物库存
-                                </div>
-                            )}
-                            <div className="space-y-2">
-                                {char.magicFoods.map((f, i) => (
-                                    <div key={i} className="flex items-center justify-between bg-white border-2 border-caramel p-2 shadow-hard-sm">
-                                        <div>
-                                            <span className="font-bold text-sm">{f.name}</span>
-                                            <span className={`badge ml-2 ${f.quality === 'legendary' ? 'badge-legendary' : f.quality === 'rare' ? 'badge-rare' : 'badge-normal'}`}>
-                                                {f.quality === 'normal' ? '普通' : f.quality === 'rare' ? '稀有' : '传说'}
-                                            </span>
-                                        </div>
-                                        <button className="text-strawberry font-bold px-2" onClick={() => removeMagicFood(i)}>✕</button>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    )}
-
-                    {/* 小糖果 */}
-                    <div className="mt-6 pt-4 border-t-2 border-dashed border-gray-200">
-                        <div className="flex items-center gap-3">
-                            <span className="text-xs font-black text-caramel">🍬 小糖果:</span>
-                            <button className="btn btn-sm w-8 h-8 p-0" onClick={() => updateChar(char.id, { candies: Math.max(0, char.candies - 1) })}>−</button>
-                            <span className="font-mono text-xl font-black">{char.candies}</span>
-                            <button className="btn btn-sm w-8 h-8 p-0" onClick={() => updateChar(char.id, { candies: Math.min(3, char.candies + 1) })}>+</button>
-                            <span className="text-[10px] text-gray-400">最多3颗</span>
-                        </div>
-                    </div>
-                </div>
-            );
-        }
-
-        // =====================================================
-        // 设置模块
-        // =====================================================
-        function SetupModule({ characters, setCharacters, updateChar, exportSave, importSave, resetAll }) {
+        function SetupModule({ characters, setCharacters }) {
             const [selectedId, setSelectedId] = useState(null);
-            const [isImporting, setIsImporting] = useState(false);
-            const [importText, setImportText] = useState('');
+            const active = characters.find(c => c.id === selectedId);
 
-            const activeChar = characters.find(c => c.id === selectedId);
-
-            const addCharacter = (type) => {
-                const newChar = {
-                    ...JSON.parse(JSON.stringify(BASE_CHARACTER)),
-                    id: generateId(),
-                    type,
-                    name: type === 'player' ? '新勇士' : '新敌人',
-                };
-                // Apply base stats
-                newChar.atk = 2; newChar.def = 2; newChar.spd = 2;
-                newChar.hp = 2; newChar.maxHp = 2;
-                setCharacters(p => [...p, newChar]);
-                setSelectedId(newChar.id);
+            const addChar = (type) => {
+                const c = { ...JSON.parse(JSON.stringify(BASE_CHARACTER)), id: generateId(), type, name: type === 'player' ? '新勇士' : '新敌人' };
+                setCharacters(p => [...p, c]);
+                setSelectedId(c.id);
             };
 
-            const handleImport = () => {
-                if (!importText) return;
-                try {
-                    const chars = JSON.parse(importText);
-                    if (Array.isArray(chars)) {
-                        setCharacters(chars);
-                    } else if (chars.characters) {
-                        setCharacters(chars.characters);
-                    } else {
-                        alert('格式错误: 需要角色数组或包含characters字段的对象');
-                    }
-                    setIsImporting(false);
-                    setImportText('');
-                } catch (e) {
-                    alert('JSON解析错误: ' + e.message);
-                }
+            const updateChar = (id, updates) => {
+                setCharacters(p => p.map(c => c.id === id ? { ...c, ...updates } : c));
             };
 
-            const deleteChar = (id) => {
-                if (confirm('确认删除此角色？')) {
-                    setCharacters(p => p.filter(c => c.id !== id));
-                    if (selectedId === id) setSelectedId(null);
-                }
-            };
+            const calcSpent = (ch) => ['atk','def','spd','hp'].reduce((s, k) => s + (POINT_COST[ch[k]] || 0), 0);
 
             return (
-                <div className="setup-grid h-full">
-                    <div className="setup-sidebar panel-scroll">
-                        <div className="p-4 space-y-4 flex flex-col min-h-full">
-                            <div>
-                                <div className="text-xl font-black tracking-[0.1em] mb-1">角 色 管 理</div>
-                                <div className="text-[9px] text-gray-300 uppercase tracking-[0.2em] font-mono">CHARACTER SETUP</div>
+                <div className="flex h-full">
+                    <div className="w-56 bg-white border-r-2 border-caramel p-3 overflow-y-auto flex-shrink-0">
+                        <div className="text-sm font-black mb-3">角色列表</div>
+                        <div className="mb-2">
+                            <div className="flex justify-between items-center mb-1">
+                                <span className="text-xs font-bold text-golden">🎖️ 勇士</span>
+                                <button className="btn btn-sm" onClick={() => addChar('player')}>+</button>
                             </div>
-
-                            {/* 导入 */}
-                            {isImporting ? (
-                                <div className="p-3 bg-white border-2 border-caramel shadow-hard-sm">
-                                    <textarea className="input-field h-24 text-xs mb-2" placeholder="粘贴JSON角色数据..."
-                                        value={importText} onChange={e => setImportText(e.target.value)} />
-                                    <div className="flex gap-2">
-                                        <button onClick={handleImport} className="btn btn-sm btn-primary flex-1">确 认</button>
-                                        <button onClick={() => setIsImporting(false)} className="btn btn-sm flex-1">取消</button>
-                                    </div>
+                            {characters.filter(c => c.type === 'player').map(c => (
+                                <div key={c.id} onClick={() => setSelectedId(c.id)}
+                                    className={`px-2 py-1 text-xs cursor-pointer border-l-4 border-golden mb-1 ${selectedId === c.id ? 'bg-orange-50 font-bold' : ''}`}>
+                                    {c.name} [{c.atk}/{c.def}/{c.spd}/{c.hp}]
                                 </div>
-                            ) : (
-                                <button onClick={() => setIsImporting(true)} className="w-full py-2 border-2 border-dashed border-gray-300 text-xs font-bold text-gray-400 hover:border-caramel hover:text-caramel transition-colors">
-                                    📥 导入JSON
-                                </button>
-                            )}
-
-                            {/* 勇士列表 */}
-                            <div>
-                                <div className="flex justify-between items-center mb-2">
-                                    <span className="text-xs font-black text-golden tracking-wide">🎖️ 勇士</span>
-                                    <button onClick={() => addCharacter('player')} className="btn btn-sm w-7 h-7 p-0">+</button>
-                                </div>
-                                <div className="space-y-1">
-                                    {characters.filter(c => c.type === 'player').map(c => (
-                                        <div key={c.id} onClick={() => setSelectedId(c.id)}
-                                            className={`char-card faction-strip-player flex items-center justify-between px-3 py-2 text-sm ${selectedId === c.id ? 'selected' : ''}`}>
-                                            <div>
-                                                <span className="font-bold">{c.name}</span>
-                                                <span className="ml-2 text-[9px] text-gray-400">
-                                                    {c.foodType === 'solid' ? '🍞' : '🥤'} {c.foodName || '未附魔'}
-                                                </span>
-                                            </div>
-                                            <button onClick={(e) => { e.stopPropagation(); deleteChar(c.id); }}
-                                                className="text-gray-400 hover:text-strawberry px-1 text-lg">×</button>
-                                        </div>
-                                    ))}
-                                    {characters.filter(c => c.type === 'player').length === 0 && (
-                                        <div className="text-[10px] text-gray-300 py-3 text-center">暂无勇士</div>
-                                    )}
-                                </div>
-                            </div>
-
-                            {/* 敌人列表 */}
-                            <div>
-                                <div className="flex justify-between items-center mb-2">
-                                    <span className="text-xs font-black text-strawberry tracking-wide">👹 敌人</span>
-                                    <button onClick={() => addCharacter('enemy')} className="btn btn-sm w-7 h-7 p-0">+</button>
-                                </div>
-                                <div className="space-y-1">
-                                    {characters.filter(c => c.type === 'enemy').map(c => (
-                                        <div key={c.id} onClick={() => setSelectedId(c.id)}
-                                            className={`char-card faction-strip-enemy flex items-center justify-between px-3 py-2 text-sm ${selectedId === c.id ? 'selected' : ''}`}>
-                                            <div>
-                                                <span className="font-bold">{c.name}</span>
-                                                <span className="ml-2 text-[9px] text-gray-400">
-                                                    {c.foodType === 'solid' ? '🍞' : '🥤'} 品质:{c.foodQuality === 'normal' ? '普' : c.foodQuality === 'rare' ? '稀' : '传'}
-                                                </span>
-                                            </div>
-                                            <button onClick={(e) => { e.stopPropagation(); deleteChar(c.id); }}
-                                                className="text-gray-400 hover:text-strawberry px-1 text-lg">×</button>
-                                        </div>
-                                    ))}
-                                    {characters.filter(c => c.type === 'enemy').length === 0 && (
-                                        <div className="text-[10px] text-gray-300 py-3 text-center">暂无敌人</div>
-                                    )}
-                                </div>
-                            </div>
-
-                            {/* 存档管理 */}
-                            <div className="pt-4 border-t-2 border-gray-100 mt-auto">
-                                <div className="text-[10px] font-black text-gray-500 tracking-wide mb-2">📂 存档管理</div>
-                                <div className="grid grid-cols-2 gap-2 mb-2">
-                                    <button onClick={() => {
-                                        const name = prompt('存档名称:', '面包骑士冒险');
-                                        if (name) exportSave(name);
-                                    }} className="btn btn-sm">💾 导出</button>
-                                    <label className="btn btn-sm text-center cursor-pointer">
-                                        📂 导入
-                                        <input type="file" accept=".txt,.json" className="hidden"
-                                            onChange={(e) => e.target.files[0] && importSave(e.target.files[0])} />
-                                    </label>
-                                </div>
-                                <button onClick={resetAll} className="btn btn-sm btn-danger w-full mt-1">🗑️ 清空数据</button>
-                            </div>
+                            ))}
                         </div>
+                        <div className="mb-2">
+                            <div className="flex justify-between items-center mb-1">
+                                <span className="text-xs font-bold text-strawberry">👹 敌人</span>
+                                <button className="btn btn-sm" onClick={() => addChar('enemy')}>+</button>
+                            </div>
+                            {characters.filter(c => c.type === 'enemy').map(c => (
+                                <div key={c.id} onClick={() => setSelectedId(c.id)}
+                                    className={`px-2 py-1 text-xs cursor-pointer border-l-4 border-strawberry mb-1 ${selectedId === c.id ? 'bg-red-50 font-bold' : ''}`}>
+                                    {c.name} [{c.atk}/{c.def}/{c.spd}/{c.hp}]
+                                </div>
+                            ))}
+                        </div>
+                        {characters.length === 0 && <div className="text-xs text-gray-400">点击 + 创建角色</div>}
                     </div>
 
-                    {/* 角色卡详情 */}
-                    <div className="setup-content panel-scroll">
-                        {activeChar ? (
-                            <CharacterSheet char={activeChar} updateChar={updateChar} />
-                        ) : (
-                            <div className="flex items-center justify-center h-full text-gray-400">
-                                <div className="text-center">
-                                    <div className="text-5xl mb-4">🍞</div>
-                                    <div className="text-sm font-bold">选择一个角色或创建新角色</div>
+                    <div className="flex-1 overflow-y-auto p-4">
+                        {active ? (
+                            <div className="max-w-lg space-y-4">
+                                <input className="input-field text-lg font-black" value={active.name}
+                                    onChange={e => updateChar(active.id, { name: e.target.value })} placeholder="角色名" />
+                                <div className="flex gap-2">
+                                    <button className={`btn btn-sm ${active.type === 'player' ? 'bg-golden' : ''}`} onClick={() => updateChar(active.id, { type: 'player' })}>🎖️ 勇士</button>
+                                    <button className={`btn btn-sm ${active.type === 'enemy' ? 'bg-strawberry text-white' : ''}`} onClick={() => updateChar(active.id, { type: 'enemy' })}>👹 敌人</button>
+                                </div>
+                                <div className="text-xs font-black">属性 (剩余: {12 - calcSpent(active)}点)</div>
+                                {['atk','def','spd','hp'].map(k => (
+                                    <div key={k} className="flex items-center gap-2 bg-white border-2 border-caramel p-2 shadow-hard-sm">
+                                        <span className="w-16 text-xs font-bold">{{atk:'⚔️攻击',def:'🛡️防御',spd:'💨速度',hp:'❤️生命'}[k]}</span>
+                                        <button className="btn btn-sm w-7 h-7 p-0" onClick={() => {
+                                            const v = Math.max(2, active[k] - 1);
+                                            if (calcSpent({...active, [k]: v}) <= 12) updateChar(active.id, { [k]: v });
+                                        }}>−</button>
+                                        <span className="font-mono text-lg font-bold w-8 text-center">{active[k]}</span>
+                                        <button className="btn btn-sm w-7 h-7 p-0" onClick={() => {
+                                            const v = Math.min(7, active[k] + 1);
+                                            if (calcSpent({...active, [k]: v}) <= 12) updateChar(active.id, { [k]: v });
+                                        }}>+</button>
+                                    </div>
+                                ))}
+                                <div>
+                                    <button className="btn btn-sm btn-primary" onClick={() => {
+                                        const preset = { atk: 6, def: 5, spd: 4, hp: 4 };
+                                        updateChar(active.id, preset);
+                                    }}>📦 预设 6,5,4,4</button>
+                                </div>
+                                <div className="flex gap-2">
+                                    <span className="text-xs">食物:</span>
+                                    <button className={`btn btn-sm ${active.foodType === 'solid' ? 'bg-golden' : ''}`} onClick={() => updateChar(active.id, { foodType: 'solid' })}>🍞固体</button>
+                                    <button className={`btn btn-sm ${active.foodType === 'liquid' ? 'bg-ocean text-white' : ''}`} onClick={() => updateChar(active.id, { foodType: 'liquid' })}>🥤液体</button>
+                                    <input className="input-field w-24" value={active.foodName} onChange={e => updateChar(active.id, { foodName: e.target.value })} placeholder="食物名" />
                                 </div>
                             </div>
+                        ) : (
+                            <div className="flex items-center justify-center h-full text-gray-400 text-sm">← 选择或创建角色</div>
                         )}
                     </div>
                 </div>
             );
         }
 
-        // =====================================================
-        // 战斗模块 - 占位 (后续Phase实现)
-        // =====================================================
-        function CombatModule({ characters, updateChar, addCharacter, logs, addLog, hpMultiplier, exportLogsToTxt, endCombat, newCombat }) {
+        function CombatModule({ characters, updateChar, logs, addLog, newCombat }) {
             const [combatStarted, setCombatStarted] = useState(false);
             const [initiativeOrder, setInitiativeOrder] = useState([]);
             const [round, setRound] = useState(1);
             const [turnIndex, setTurnIndex] = useState(0);
-            const [phase, setPhase] = useState('pre_combat'); // pre_combat | initiative | playing | finished
+            const [phase, setPhase] = useState('pre_combat');
             const [defPenalty, setDefPenalty] = useState(0);
-
-            // Grid state
             const [gridSize] = useState({ w: 8, h: 8 });
             const [positions, setPositions] = useState({});
-            const [selectedAction, setSelectedAction] = useState(null); // 'move' | 'attack' | 'trait' | null
-            const [showDiceOverlay, setShowDiceOverlay] = useState(false);
-            const [diceOverlayConfig, setDiceOverlayConfig] = useState({ count: 1, title: '' });
-            const [diceCallback, setDiceCallback] = useState(null);
-
-            // Pre-combat placement
+            const [selectedAction, setSelectedAction] = useState(null);
             const [placingCharId, setPlacingCharId] = useState(null);
-
-            // HP float animations
-            const [hpFloats, setHpFloats] = useState([]);
-            const prevHpRef = useRef({});
-
-            // Track HP changes for float animation
-            useEffect(() => {
-                const floats = [];
-                combatants.forEach(c => {
-                    const prev = prevHpRef.current[c.id];
-                    if (prev !== undefined && prev !== c.hp) {
-                        const diff = c.hp - prev;
-                        const posKey = `${c.id}`;
-                        floats.push({
-                            id: generateId(),
-                            charId: c.id,
-                            text: (diff > 0 ? '+' : '') + diff,
-                            kind: diff > 0 ? 'heal' : 'dmg',
-                        });
-                    }
-                    prevHpRef.current[c.id] = c.hp;
-                });
-                if (floats.length) {
-                    setHpFloats(f => [...f, ...floats]);
-                    floats.forEach(fl => setTimeout(() => setHpFloats(f => f.filter(x => x.id !== fl.id)), 950));
-                }
-            }, [combatants.map(c => c.hp).join(',')]);
-
-            // Mobile tab
-            const [mobileTab, setMobileTab] = useState('map');
-
             const logRef = useRef(null);
+
             useEffect(() => { if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight; }, [logs]);
 
-            const combatants = useMemo(() => {
-                return characters.filter(c => !c.isRetreated);
-            }, [characters]);
+            const active = characters.filter(c => !c.isRetreated);
+            const getEffectiveDef = (c) => Math.max(0, (c.def || 2) - defPenalty);
+            const currentActor = initiativeOrder[turnIndex] ? (characters.find(c => c.id === initiativeOrder[turnIndex].id) || null) : null;
 
-            const currentActor = initiativeOrder[turnIndex]
-                ? characters.find(c => c.id === initiativeOrder[turnIndex].id) || initiativeOrder[turnIndex]
-                : null;
+            const placeOnGrid = (charId, x, y) => setPositions(p => ({ ...p, [charId]: { x, y } }));
 
-            // 开始战斗
             const startCombat = () => {
-                // Roll initiative
-                const order = combatants.map(c => ({
-                    ...c,
-                    initiative: rollD6() + c.spd,
-                }));
-                // Sort: initiative desc, then spd desc, then player first
-                order.sort((a, b) => {
-                    if (b.initiative !== a.initiative) return b.initiative - a.initiative;
-                    if (b.spd !== a.spd) return b.spd - a.spd;
-                    return a.type === 'player' ? -1 : 1;
-                });
-                // Solid types get armor = def
-                order.forEach(c => {
-                    if (c.foodType === 'solid') {
-                        updateChar(c.id, { armor: c.def });
-                    }
-                });
-                setInitiativeOrder(order);
-                setRound(1);
-                setTurnIndex(0);
-                setDefPenalty(0);
-                setPhase('playing');
-                setCombatStarted(true);
-                setPlacingCharId(null); // Clear placement cursor
+                if (active.length < 2) return;
+                const order = active.map(c => ({ ...c, initiative: rollD6() + (c.spd || 3) }));
+                order.sort((a, b) => b.initiative - a.initiative || (b.spd||3) - (a.spd||3) || (a.type==='player'?-1:1));
+                order.forEach(c => { if (c.foodType === 'solid') updateChar(c.id, { armor: c.def || 2 }); });
+                setInitiativeOrder(order); setRound(1); setTurnIndex(0); setDefPenalty(0);
+                setPhase('playing'); setCombatStarted(true); setPlacingCharId(null); setSelectedAction(null);
                 addLog('⚔️ 战斗开始！', 'system');
-                addLog(`📋 先攻顺序: ${order.map(c => `${c.name}(${c.initiative})`).join(' → ')}`, 'system');
-                const solidCount = order.filter(c => c.foodType === 'solid').length;
-                if (solidCount > 0) addLog(`🛡️ ${solidCount}名固体角色获得护甲(=${防御力})`, 'system');
+                addLog(`📋 先攻: ${order.map(c => c.name+'('+c.initiative+')').join(' → ')}`, 'system');
             };
 
-            // Get current effective def for a character (with round penalty)
-            const getEffectiveDef = (c) => Math.max(0, c.def - defPenalty);
-
-            // 下一回合
             const nextTurn = () => {
-                const nextIndex = turnIndex + 1;
-                if (nextIndex >= initiativeOrder.length) {
-                    // Round end - increment def penalty (affects all characters equally)
-                    const newPenalty = defPenalty + 1;
-                    setDefPenalty(newPenalty);
-                    setRound(r => r + 1);
-                    setTurnIndex(0);
-                    addLog(`📅 第 ${round + 1} 轮 — 所有人防御力-1 (累计${newPenalty})`, 'system');
-                    setSelectedAction(null);
-                    // Reset actions for new round
-                    initiativeOrder.forEach(c => {
-                        updateChar(c.id, { actionUsed: { move: false, standard: false, reaction: false } });
-                        // Reduce cooldown for active traits
-                        if (c.foodTrait.cooldownRemaining > 0) {
-                            updateChar(c.id, { foodTrait: {...c.foodTrait, cooldownRemaining: c.foodTrait.cooldownRemaining - 1} });
-                        }
-                    });
-                } else {
-                    setTurnIndex(nextIndex);
-                    setSelectedAction(null);
-                }
+                const ni = turnIndex + 1;
+                if (ni >= initiativeOrder.length) {
+                    setDefPenalty(p => p + 1); setRound(r => r + 1); setTurnIndex(0);
+                    initiativeOrder.forEach(c => updateChar(c.id, { actionUsed: { move: false, standard: false, reaction: false } }));
+                    addLog(`📅 第 ${round+1} 轮 — 所有人防御-1 (累计${defPenalty+1})`, 'system');
+                } else setTurnIndex(ni);
+                setSelectedAction(null);
             };
 
-            const resetAllActions = () => {
-                initiativeOrder.forEach(c => {
-                    updateChar(c.id, { actionUsed: { move: false, standard: false, reaction: false } });
-                });
-            };
-
-            // 结束战斗
-            const finishCombat = () => {
-                setPhase('finished');
-                setCombatStarted(false);
-                addLog('🏁 战斗结束！', 'system');
-                if (endCombat) endCombat();
-            };
-
-            // 网格移动
-            const getMoveRange = (cx, cy, spd) => {
-                const reachable = new Set();
-                const occupied = {};
-                Object.entries(positions).forEach(([id, pos]) => { occupied[`${pos.x},${pos.y}`] = id; });
-                const queue = [[cx, cy, 0]];
-                const visited = new Set([`${cx},${cy}`]);
-                while (queue.length > 0) {
-                    const [x, y, dist] = queue.shift();
-                    if (dist > 0) reachable.add(`${x},${y}`);
-                    if (dist < spd) {
-                        [[0,1],[0,-1],[1,0],[-1,0]].forEach(([dx, dy]) => {
-                            const nx = x + dx, ny = y + dy;
-                            const key = `${nx},${ny}`;
-                            if (nx >= 0 && nx < gridSize.w && ny >= 0 && ny < gridSize.h && !visited.has(key)) {
-                                visited.add(key);
-                                if (!occupied[key] || occupied[key] === currentActor?.id) {
-                                    queue.push([nx, ny, dist + 1]);
-                                }
-                            }
-                        });
-                    }
-                }
-                return reachable;
-            };
-
-            // 攻击范围
-            const getAttackRange = (cx, cy, foodType) => {
-                const targets = new Set();
-                if (foodType === 'solid') {
-                    [[0,1],[0,-1],[1,0],[-1,0]].forEach(([dx, dy]) => {
-                        const nx = cx + dx, ny = cy + dy;
-                        if (nx >= 0 && nx < gridSize.w && ny >= 0 && ny < gridSize.h) {
-                            targets.add(`${nx},${ny}`);
-                        }
-                    });
-                } else {
-                    // Liquid: range 2+
-                    for (let x = 0; x < gridSize.w; x++) {
-                        for (let y = 0; y < gridSize.h; y++) {
-                            const dist = manhattanDist(cx, cy, x, y);
-                            if (dist >= 2) targets.add(`${x},${y}`);
-                        }
-                    }
-                }
-                return targets;
-            };
-
-            const moveRange = currentActor && selectedAction === 'move'
-                ? getMoveRange(positions[currentActor.id]?.x || 0, positions[currentActor.id]?.y || 0, currentActor.spd)
-                : new Set();
-
-            const attackRange = currentActor && selectedAction === 'attack'
-                ? getAttackRange(positions[currentActor.id]?.x || 0, positions[currentActor.id]?.y || 0, currentActor.foodType)
-                : new Set();
-
-            // 放置角色到网格
-            const placeOnGrid = (charId, x, y) => {
-                setPositions(prev => ({ ...prev, [charId]: { x, y } }));
-            };
-
-            // 处理攻击
             const handleAttack = (targetId) => {
                 if (!currentActor) return;
                 const attacker = currentActor;
                 const defender = characters.find(c => c.id === targetId);
-                if (!defender) return;
-
-                // Calculate distance-based penalty for liquid
-                const aPos = positions[attacker.id] || { x: 0, y: 0 };
-                const dPos = positions[targetId] || { x: 0, y: 0 };
-                const dist = manhattanDist(aPos.x, aPos.y, dPos.x, dPos.y);
-                let atkPenalty = 0;
-                if (attacker.foodType === 'liquid' && dist > 3) {
-                    atkPenalty = dist - 3;
-                }
-
-                const effectiveAtk = Math.max(1, attacker.atk - atkPenalty); // minimum 1 die
-                const effectiveDef = getEffectiveDef(defender);
-
-                // Roll attack and defense
-                const atkResult = rollDicePool(effectiveAtk);
-                const defResult = rollDicePool(effectiveDef);
-
-                const atkVal = atkResult.successes;
-                const defVal = defResult.successes;
-                const rawDmg = Math.max(0, atkVal - defVal);
-
+                if (!defender || defender.isRetreated || defender.hp <= 0) return;
+                const dist = Math.abs((positions[attacker.id]||{x:0}).x - (positions[targetId]||{x:0}).x) + Math.abs((positions[attacker.id]||{y:0}).y - (positions[targetId]||{y:0}).y);
+                const atkPenalty = (attacker.foodType === 'liquid' && dist > 3) ? (dist - 3) : 0;
+                const effAtk = Math.max(1, (attacker.atk||2) - atkPenalty);
+                const atkRes = rollDicePool(effAtk);
+                const defRes = rollDicePool(getEffectiveDef(defender));
                 addLog(`⚔️ ${attacker.name} → ${defender.name}`, 'attack');
-                if (atkPenalty > 0) addLog(`📏 距离${dist}格，攻击力-${atkPenalty} (实际${effectiveAtk})`, 'system');
-                addLog(`🎲 攻击: [${atkResult.rolls.join(',')}] ${atkVal}成功`, 'roll');
-                addLog(`🛡️ 防御: [${defResult.rolls.join(',')}] ${defVal}成功`, 'roll');
-
-                if (rawDmg <= 0) {
-                    addLog(`💨 未命中或完全格挡！`, 'system');
-                } else {
-                    // Armor absorption
-                    let remainingDmg = rawDmg;
-                    let armorAbsorbed = 0;
-                    if (defender.armor > 0) {
-                        armorAbsorbed = Math.min(defender.armor, remainingDmg);
-                        remainingDmg -= armorAbsorbed;
-                        updateChar(targetId, { armor: defender.armor - armorAbsorbed });
-                    }
-                    const newHp = Math.max(0, defender.hp - remainingDmg);
-                    updateChar(targetId, { hp: newHp });
-
-                    if (armorAbsorbed > 0) addLog(`🛡️ 护甲吸收 ${armorAbsorbed} 点伤害 (剩余护甲:${defender.armor - armorAbsorbed})`, 'system');
-                    addLog(`💥 ${defender.name} -${rawDmg} HP [${defender.hp}→${newHp}]`, 'damage');
-
-                    if (newHp <= 0) {
-                        if (defender.type === 'player') {
-                            addLog(`💫 ${defender.name} 生命值归0，退出战斗！`, 'system');
-                            updateChar(targetId, { isRetreated: true });
-                        } else {
-                            addLog(`💀 ${defender.name} 被击倒了！`, 'system');
-                            updateChar(targetId, { isRetreated: true });
-                        }
+                addLog(`🎲 攻击:[${atkRes.rolls}] ${atkRes.successes}成功 防御:[${defRes.rolls}] ${defRes.successes}成功`, 'roll');
+                const dmg = Math.max(0, atkRes.successes - defRes.successes);
+                if (dmg <= 0) { addLog('💨 完全格挡！', 'system'); }
+                else {
+                    let r = dmg, ab = 0;
+                    if (defender.armor > 0) { ab = Math.min(defender.armor, r); r -= ab; updateChar(targetId, { armor: defender.armor - ab }); }
+                    updateChar(targetId, { hp: Math.max(0, defender.hp - r) });
+                    if (ab > 0) addLog(`🛡️ 护甲-${ab}`, 'system');
+                    addLog(`💥 ${defender.name} -${dmg} HP`, 'damage');
+                    if (defender.hp - r <= 0) {
+                        updateChar(targetId, { isRetreated: true });
+                        addLog(defender.type==='player' ? `💫 ${defender.name} 退出战斗` : `💀 ${defender.name} 被击倒`, 'system');
                     }
                 }
-
-                // Check battle end (use characters array for current state)
-                const activePlayers = characters.filter(c => c.type === 'player' && !c.isRetreated && c.hp > 0);
-                const activeEnemies = characters.filter(c => c.type === 'enemy' && !c.isRetreated && c.hp > 0);
-                if (activeEnemies.length === 0) {
-                    addLog('🎉 所有敌人被击败！勇士们获胜！', 'system');
-                    setTimeout(finishCombat, 500);
-                    return;
-                }
-                if (activePlayers.length === 0) {
-                    addLog('💔 所有勇士倒下……战斗失败。', 'system');
-                    setTimeout(finishCombat, 500);
-                    return;
-                }
-
                 updateChar(attacker.id, { actionUsed: { ...attacker.actionUsed, standard: true } });
                 setSelectedAction(null);
+                if (!characters.some(c => c.type==='enemy' && !c.isRetreated && c.hp>0)) { addLog('🎉 勇士获胜！', 'system'); setPhase('finished'); setCombatStarted(false); return; }
+                if (!characters.some(c => c.type==='player' && !c.isRetreated && c.hp>0)) { addLog('💔 战斗失败...', 'system'); setPhase('finished'); setCombatStarted(false); return; }
                 nextTurn();
             };
 
-            // Render grid map
-            const renderGrid = () => {
-                const cells = [];
-                const posMap = {};
-                Object.entries(positions).forEach(([id, pos]) => { posMap[`${pos.x},${pos.y}`] = id; });
-
-                for (let y = 0; y < gridSize.h; y++) {
-                    for (let x = 0; x < gridSize.w; x++) {
-                        const key = `${x},${y}`;
-                        const charId = posMap[key];
-                        const charOnCell = charId ? (characters.find(c => c.id === charId) || initiativeOrder.find(c => c.id === charId)) : null;
-                        const isMoveTarget = moveRange.has(key);
-                        const isAttackTarget = attackRange.has(key);
-                        const isEnemyTarget = isAttackTarget && charOnCell && charOnCell.id !== currentActor?.id
-                            && !charOnCell.isRetreated && charOnCell.hp > 0;
-
-                        let cellClass = 'grid-cell';
-                        if (isEnemyTarget) cellClass += ' valid-target';
-                        else if (isAttackTarget) cellClass += ' attack-range';
-                        else if (isMoveTarget) cellClass += ' move-range';
-
-                        cells.push(
-                            <div key={key} className={cellClass}
-                                onClick={() => {
-                                    // Pre-combat placement mode
-                                    if (!combatStarted && placingCharId) {
-                                        // Don't place on occupied cells
-                                        if (!charOnCell) {
-                                            placeOnGrid(placingCharId, x, y);
-                                            setPlacingCharId(null);
-                                        }
-                                        return;
-                                    }
-                                    // Combat movement
-                                    if (selectedAction === 'move' && isMoveTarget) {
-                                        placeOnGrid(currentActor.id, x, y);
-                                        updateChar(currentActor.id, { actionUsed: { ...currentActor.actionUsed, move: true } });
-                                        setSelectedAction(null);
-                                        addLog(`🚶 ${currentActor.name} 移动到 (${x},${y})`, 'system');
-                                    }
-                                    // Combat attack
-                                    if (selectedAction === 'attack' && isEnemyTarget) {
-                                        handleAttack(charId);
-                                    }
-                                }}
-                                style={{ gridColumn: x + 1, gridRow: y + 1 }}>
-                                {charOnCell && (
-                                    <div className={`token-piece ${charOnCell.type === 'player' ? 'player-token' : 'enemy-token'} ${charOnCell.id === currentActor?.id ? 'current-turn' : ''}`}
-                                        title={`${charOnCell.name}\nATK:${charOnCell.atk} DEF:${charOnCell.def} SPD:${charOnCell.spd} HP:${charOnCell.hp}/${charOnCell.maxHp}\n护甲:${charOnCell.armor}`}
-                                        draggable={false}>
-                                        {charOnCell.name[0]}
-                                        {/* HP float animation */}
-                                        {hpFloats.filter(f => f.charId === charOnCell.id).map(f => (
-                                            <span key={f.id} className={`hp-float ${f.kind === 'dmg' ? 'text-strawberry' : 'text-matcha'}`}>
-                                                {f.text}
-                                            </span>
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
-                        );
-                    }
+            const moveRange = combatStarted && currentActor && selectedAction === 'move' ? (() => {
+                const cx = positions[currentActor.id]?.x || 0, cy = positions[currentActor.id]?.y || 0, spd = currentActor.spd || 3;
+                const reach = new Set(), occ = {};
+                Object.entries(positions).forEach(([id, pos]) => { occ[`${pos.x},${pos.y}`] = id; });
+                const q = [[cx, cy, 0]], vis = new Set([`${cx},${cy}`]);
+                while (q.length) {
+                    const [x, y, d] = q.shift();
+                    if (d > 0) reach.add(`${x},${y}`);
+                    if (d >= spd) continue;
+                    [[0,1],[0,-1],[1,0],[-1,0]].forEach(([dx, dy]) => {
+                        const nx = x+dx, ny = y+dy, k = `${nx},${ny}`;
+                        if (nx>=0 && nx<gridSize.w && ny>=0 && ny<gridSize.h && !vis.has(k)) {
+                            vis.add(k);
+                            if (!occ[k] || occ[k]===currentActor.id) q.push([nx, ny, d+1]);
+                        }
+                    });
                 }
-                return cells;
-            };
+                return reach;
+            })() : new Set();
 
-            if (!combatStarted && phase === 'finished') {
-                // 显示胜利/失败结论
+            const attackRange = combatStarted && currentActor && selectedAction === 'attack' ? (() => {
+                const cx = positions[currentActor.id]?.x || 0, cy = positions[currentActor.id]?.y || 0;
+                const t = new Set();
+                if ((currentActor.foodType||'solid') === 'solid')
+                    [[0,1],[0,-1],[1,0],[-1,0]].forEach(([dx, dy]) => { const nx=cx+dx, ny=cy+dy; if (nx>=0&&nx<gridSize.w&&ny>=0&&ny<gridSize.h) t.add(`${nx},${ny}`); });
+                else
+                    for (let x=0; x<gridSize.w; x++) for (let y=0; y<gridSize.h; y++) if (Math.abs(x-cx)+Math.abs(y-cy) >= 2) t.add(`${x},${y}`);
+                return t;
+            })() : new Set();
+
+            const renderCell = (x, y) => {
+                const k = `${x},${y}`; const pm = {};
+                Object.entries(positions).forEach(([id, pos]) => { pm[`${pos.x},${pos.y}`] = id; });
+                const cid = pm[k], cc = cid ? (characters.find(c => c.id === cid) || initiativeOrder.find(c => c.id === cid)) : null;
+                const mv = moveRange.has(k), at = attackRange.has(k);
+                const vt = at && cc && cc.id !== currentActor?.id && !cc.isRetreated && cc.hp > 0;
+                let cl = 'grid-cell';
+                if (vt) cl += ' outline outline-2 outline-strawberry bg-red-50 cursor-crosshair';
+                else if (at) cl += ' bg-red-50/30';
+                else if (mv) cl += ' bg-mint/30';
                 return (
-                    <div className="flex items-center justify-center h-full">
-                        <div className="text-center">
-                            <div className="text-6xl mb-4">🏆</div>
-                            <div className="text-xl font-black mb-4">战斗结束</div>
-                            <div className="flex gap-3 justify-center">
-                                <button className="btn btn-primary" onClick={() => {
-                                    newCombat();
-                                    setCombatStarted(false);
-                                    setPhase('pre_combat');
-                                    setDefPenalty(0);
-                                    setTurnIndex(0);
-                                    setRound(1);
-                                    setInitiativeOrder([]);
-                                    setSelectedAction(null);
-                                }}>🔄 新战斗</button>
-                                <button className="btn" onClick={() => {
-                                    setPhase('pre_combat');
-                                    setCombatStarted(false);
-                                    setDefPenalty(0);
-                                }}>📋 返回布阵</button>
-                            </div>
-                        </div>
+                    <div key={k} className={cl} style={{ gridColumn: x+1, gridRow: y+1, minWidth:0, minHeight:0 }}
+                        onClick={() => {
+                            if (!combatStarted && placingCharId && !cc) { placeOnGrid(placingCharId, x, y); setPlacingCharId(null); }
+                            if (combatStarted && selectedAction==='move' && mv && currentActor) { placeOnGrid(currentActor.id, x, y); updateChar(currentActor.id, { actionUsed: {...currentActor.actionUsed, move:true} }); setSelectedAction(null); addLog(`🚶 ${currentActor.name} → (${x},${y})`, 'system'); }
+                            if (combatStarted && selectedAction==='attack' && vt && cid) handleAttack(cid);
+                        }}>
+                        {cc && <div className={`token-piece ${cc.type==='player'?'player-token':'enemy-token'} ${cc.id===currentActor?.id?'ring-2 ring-mint':''}`} title={`${cc.name} | ATK:${cc.atk} DEF:${cc.def} HP:${cc.hp}/${cc.maxHp}`}>{cc.name[0]}</div>}
                     </div>
                 );
-            }
+            };
 
-            if (!combatStarted) {
+            const mkCells = () => { const cs = []; for (let y=0; y<gridSize.h; y++) for (let x=0; x<gridSize.w; x++) cs.push(renderCell(x, y)); return cs; };
+
+            if (!combatStarted && phase !== 'finished') {
                 return (
-                    <div className="flex items-center justify-center h-full">
-                        <div className="text-center max-w-md">
-                            <div className="text-6xl mb-4">⚔️</div>
-                            <div className="text-xl font-black mb-2">战斗控制台</div>
-                            <div className="text-sm text-gray-500 mb-6">
-                                将角色拖放到网格上，然后开始战斗！<br/>
-                                需先在角色管理中创建角色。
-                            </div>
-
-                            {/* Quick placement grid */}
-                            <div className="mb-6">
-                                <div className="text-xs font-black text-caramel mb-2">布阵 (点击格子放置当前选中角色)</div>
-                                <div className="grid-map inline-grid" style={{gridTemplateColumns: `repeat(${gridSize.w}, 48px)`, gridTemplateRows: `repeat(${gridSize.h}, 48px)`}}>
-                                    {renderGrid()}
+                    <div className="h-full flex flex-col items-center justify-center p-4 overflow-y-auto">
+                        <div className="text-center max-w-lg w-full">
+                            <div className="text-4xl mb-2">⚔️</div>
+                            <div className="text-xl font-black mb-1">战斗控制台</div>
+                            <div className="text-xs text-gray-400 mb-4">{active.length===0?'请先在角色管理中创建角色':'点击角色名放置到网格'}</div>
+                            <div className="mb-4 inline-block">
+                                <div className="text-xs font-black text-caramel mb-1">🗺️ 布阵网格</div>
+                                <div style={{display:'grid', gap:2, background:'#E8D5C4', border:'2px solid #3D2B1F', padding:2, gridTemplateColumns:`repeat(${gridSize.w},44px)`, gridTemplateRows:`repeat(${gridSize.h},44px)`}}>
+                                    {mkCells()}
                                 </div>
                             </div>
-
-                            <div className="flex flex-wrap gap-2 justify-center mb-4">
-                                {combatants.map(c => (
-                                    <button key={c.id}
-                                        className={`btn btn-sm ${c.type === 'player' ? '' : 'btn-danger'} ${placingCharId === c.id ? 'bg-mint shadow-hard-sm' : ''}`}
-                                        onClick={() => setPlacingCharId(placingCharId === c.id ? null : c.id)}>
-                                        {placingCharId === c.id ? '📍 ' : ''}{c.name}
+                            <div className="flex flex-wrap gap-1 justify-center mb-3">
+                                {active.map(c => (
+                                    <button key={c.id} className={`btn btn-sm ${c.type==='enemy'?'bg-red-100':''} ${placingCharId===c.id?'bg-mint outline-2 outline-black':''}`}
+                                        onClick={() => setPlacingCharId(placingCharId===c.id?null:c.id)}>
+                                        {placingCharId===c.id?'📍':''} {c.name} ({c.hp}HP)
                                     </button>
                                 ))}
                             </div>
-                            {placingCharId && (
-                                <div className="text-xs text-mint font-bold mb-2">
-                                    📍 点击网格放置 {combatants.find(c => c.id === placingCharId)?.name || ''}
-                                </div>
-                            )}
-
-                            <button className="btn btn-primary btn-lg" onClick={startCombat}
-                                disabled={combatants.length < 2}>
-                                ⚔️ 开始战斗 ({combatants.length}人参战)
-                            </button>
-                            {combatants.length < 2 && (
-                                <div className="text-xs text-strawberry mt-2">至少需要2名参战者</div>
-                            )}
+                            {Object.keys(positions).length>0 && <button className="btn btn-sm mb-2" onClick={()=>setPositions({})}>🔄 清空</button>}
+                            <div><button className="btn btn-primary btn-lg" onClick={startCombat} disabled={active.length<2}>⚔️ 开始战斗 ({active.length}人)</button></div>
+                            {active.length<2 && <div className="text-xs text-strawberry mt-1">至少需要2名角色</div>}
                         </div>
                     </div>
                 );
             }
 
-            // Combat active view
+            if (phase === 'finished') return (
+                <div className="flex items-center justify-center h-full">
+                    <div className="text-center">
+                        <div className="text-5xl mb-3">🏆</div>
+                        <div className="text-xl font-black mb-3">战斗结束</div>
+                        <button className="btn btn-primary" onClick={()=>{newCombat();setCombatStarted(false);setPhase('pre_combat');setDefPenalty(0);setTurnIndex(0);setRound(1);setInitiativeOrder([]);setSelectedAction(null);setPositions({});}}>🔄 新战斗</button>
+                    </div>
+                </div>
+            );
+
             return (
-                <div className="combat-grid">
-                    {/* Left panel - Initiative */}
-                    <div className="panel-left">
-                        <div className="p-3 border-b-2 border-caramel">
-                            <div className="text-sm font-black">📋 行动次序</div>
-                            <div className="flex items-center gap-2 mt-1">
-                                <span className="font-mono text-lg font-black">第{round}轮</span>
-                                <span className="text-[10px] text-strawberry">防御-{defPenalty}</span>
-                            </div>
-                        </div>
-                        <div className="panel-scroll flex-1">
-                            {initiativeOrder.map((entry, i) => {
-                                const c = characters.find(ch => ch.id === entry.id) || entry;
-                                const isActive = !c.isRetreated && c.hp > 0;
+                <div style={{display:'grid', gridTemplateColumns:'220px 1fr 260px', height:'100%', overflow:'hidden'}}>
+                    <div className="bg-white border-r-2 border-caramel flex flex-col">
+                        <div className="p-2 border-b-2 border-caramel text-sm font-black">📋 第{round}轮 <span className="text-strawberry text-xs">防-{defPenalty}</span></div>
+                        <div className="flex-1 overflow-y-auto">
+                            {initiativeOrder.map((e, i) => {
+                                const c = characters.find(ch => ch.id === e.id) || e;
                                 return (
-                                <div key={entry.id} className={`px-3 py-2 border-b border-gray-100 flex items-center gap-2 text-sm
-                                    ${!isActive ? 'opacity-30 line-through' : ''}
-                                    ${i === turnIndex ? 'bg-golden/20 border-l-4 border-l-golden' : ''}
-                                    ${c.type === 'player' ? '' : 'bg-red-50'}`}>
-                                    <span className="font-mono text-xs w-6">{i + 1}</span>
-                                    <div className="flex-1 min-w-0">
-                                        <div className="font-bold truncate text-xs">{c.name}</div>
-                                        <div className="text-[9px] text-gray-400">先攻:{entry.initiative}</div>
+                                    <div key={e.id} className={`px-2 py-1.5 text-xs border-b border-gray-100 ${!c.isRetreated&&c.hp>0?'':'opacity-30 line-through'} ${i===turnIndex?'bg-golden/20 border-l-4 border-l-golden':''}`}>
+                                        <div className="flex justify-between"><span className="font-bold">{c.name}</span><span className="font-mono">{c.hp}/{c.maxHp}</span></div>
+                                        <div className="text-gray-400">防:{getEffectiveDef(c)} {c.armor>0?`🛡️${c.armor}`:''}</div>
                                     </div>
-                                    <div className="text-right">
-                                        <div className={`font-mono text-xs font-bold ${c.hp <= 2 ? 'text-strawberry' : ''}`}>
-                                            {c.hp}/{c.maxHp}
-                                        </div>
-                                        <div className="text-[9px] text-gray-400">
-                                            防:{getEffectiveDef(c)}
-                                        </div>
-                                        {c.armor > 0 && <div className="text-[9px] text-ocean">🛡️{c.armor}</div>}
-                                    </div>
-                                </div>
                                 );
                             })}
                         </div>
-                        <div className="p-3 border-t-2 border-caramel">
-                            <button className="btn btn-danger btn-sm w-full" onClick={finishCombat}>🏁 结束战斗</button>
-                        </div>
+                        <div className="p-2 border-t-2 border-caramel"><button className="btn btn-sm bg-strawberry text-white w-full" onClick={()=>{setPhase('finished');setCombatStarted(false);addLog('🏁 手动结束','system');}}>🏁 结束</button></div>
                     </div>
-
-                    {/* Center panel - Grid Map + Actions */}
-                    <div className="panel-center">
-                        {/* Action info */}
-                        <div className="p-2 border-b-2 border-caramel bg-white flex items-center gap-2 flex-wrap">
-                            <span className="text-xs font-black">
-                                🎯 当前: {currentActor?.name || '—'}
-                            </span>
-                            {currentActor && (
-                                <>
-                                    <span className="text-[10px]">
-                                        {currentActor.actionUsed.move ? '🚫移' : '🟢移'}
-                                        {currentActor.actionUsed.standard ? '🚫动' : '🟢动'}
-                                    </span>
-                                    <span className="text-[10px] text-gray-400">
-                                        🍬×{currentActor.candies}
-                                    </span>
-                                </>
-                            )}
+                    <div className="flex flex-col bg-cream">
+                        <div className="p-1.5 bg-white border-b-2 border-caramel text-xs font-black text-center">
+                            🎯 {currentActor?`${currentActor.name} 移:${currentActor.actionUsed?.move?'✗':'✓'} 动:${currentActor.actionUsed?.standard?'✗':'✓'} 🍬×${currentActor.candies||0}`:'—'}
                         </div>
-
-                        {/* Grid */}
                         <div className="flex-1 flex items-center justify-center p-2 overflow-auto">
-                            <div className="grid-map" style={{
-                                gridTemplateColumns: `repeat(${gridSize.w}, minmax(36px, 56px))`,
-                                gridTemplateRows: `repeat(${gridSize.h}, minmax(36px, 56px))`,
-                            }}>
-                                {renderGrid()}
+                            <div style={{display:'grid', gap:2, background:'#E8D5C4', border:'2px solid #3D2B1F', padding:2, gridTemplateColumns:`repeat(${gridSize.w},minmax(32px,48px))`, gridTemplateRows:`repeat(${gridSize.h},minmax(32px,48px))`}}>
+                                {mkCells()}
                             </div>
                         </div>
-
-                        {/* Action bar */}
-                        <div className="p-2 border-t-2 border-caramel bg-white">
-                            <div className="flex gap-2 flex-wrap justify-center">
-                                <button className={`btn btn-sm ${selectedAction === 'move' ? 'bg-mint' : ''}`}
-                                    onClick={() => setSelectedAction(selectedAction === 'move' ? null : 'move')}
-                                    disabled={currentActor?.actionUsed.move}>
-                                    🚶 移动
-                                </button>
-                                <button className={`btn btn-sm ${selectedAction === 'attack' ? 'bg-strawberry text-white' : ''}`}
-                                    onClick={() => setSelectedAction(selectedAction === 'attack' ? null : 'attack')}
-                                    disabled={currentActor?.actionUsed.standard}>
-                                    ⚔️ 攻击
-                                </button>
-                                <button className="btn btn-sm"
-                                    disabled={!currentActor?.foodTrait.name || currentActor?.actionUsed.standard || (currentActor?.foodTrait.type === 'active' && currentActor?.foodTrait.cooldownRemaining > 0)}
-                                    onClick={() => {
-                                        addLog(`✨ ${currentActor.name} 使用 [${currentActor.foodTrait.name}]`, 'system');
-                                        updateChar(currentActor.id, { actionUsed: {...currentActor.actionUsed, standard: true} });
-                                        if (currentActor.foodTrait.type === 'active') {
-                                            updateChar(currentActor.id, { foodTrait: {...currentActor.foodTrait, cooldownRemaining: currentActor.foodTrait.cooldown || 1} });
-                                        }
-                                    }}
-                                    title={currentActor?.foodTrait.name || '无特性'}>
-                                    ✨ {currentActor?.foodTrait.name || '特性'}
-                                </button>
-                                <button className="btn btn-sm"
-                                    disabled={currentActor?.candies <= 0}
-                                    onClick={() => {
-                                        updateChar(currentActor.id, { candies: currentActor.candies - 1 });
-                                        addLog(`🍬 ${currentActor.name} 使用1颗小糖果 (剩余${currentActor.candies - 1})`, 'system');
-                                    }}>
-                                    🍬 糖果
-                                </button>
-                                <button className="btn btn-sm btn-primary" onClick={nextTurn}>
-                                    ⏭️ 结束回合
-                                </button>
-                            </div>
+                        <div className="p-1.5 bg-white border-t-2 border-caramel flex gap-1 flex-wrap justify-center">
+                            <button className={`btn btn-sm ${selectedAction==='move'?'bg-mint':''}`} onClick={()=>setSelectedAction(selectedAction==='move'?null:'move')} disabled={!currentActor||currentActor?.actionUsed?.move}>🚶移</button>
+                            <button className={`btn btn-sm ${selectedAction==='attack'?'bg-strawberry text-white':''}`} onClick={()=>setSelectedAction(selectedAction==='attack'?null:'attack')} disabled={!currentActor||currentActor?.actionUsed?.standard}>⚔️攻</button>
+                            <button className="btn btn-sm" disabled={!currentActor||currentActor?.actionUsed?.standard||!currentActor?.foodTrait?.name} onClick={()=>{addLog(`✨ ${currentActor.name}:${currentActor.foodTrait.name}`,'system');updateChar(currentActor.id,{actionUsed:{...currentActor.actionUsed,standard:true}});}}>✨技</button>
+                            <button className="btn btn-sm" disabled={!currentActor||(currentActor?.candies||0)<=0} onClick={()=>{updateChar(currentActor.id,{candies:Math.max(0,(currentActor.candies||0)-1)});addLog(`🍬 ${currentActor.name} 使用糖果`,'system');}}>🍬糖</button>
+                            <button className="btn btn-sm btn-primary" onClick={nextTurn}>⏭️结束</button>
                         </div>
                     </div>
-
-                    {/* Right panel - Log */}
-                    <div className="panel-right">
-                        <div className="p-3 border-b-2 border-caramel">
-                            <div className="text-sm font-black">📜 战斗日志</div>
-                        </div>
-                        <div className="log-scroll-area" ref={logRef}>
-                            {logs.map((l, i) => (
-                                <div key={i} className={`mb-1 ${
-                                    l.type === 'damage' ? 'text-strawberry font-bold' :
-                                    l.type === 'system' ? 'text-gray-500' :
-                                    l.type === 'roll' ? 'text-ocean' :
-                                    l.type === 'attack' ? 'text-golden font-bold' : ''
-                                }`}>
-                                    {l.text}
-                                </div>
-                            ))}
-                            {logs.length === 0 && <div className="text-gray-300 text-xs">战斗日志将显示在这里...</div>}
-                        </div>
-                    </div>
-
-                    {/* Mobile tabs */}
-                    <div className="mobile-tabs border-t-2 border-caramel bg-white">
-                        {['map','actions','log'].map(t => (
-                            <button key={t} className={`flex-1 py-2 text-xs font-black ${mobileTab === t ? 'bg-caramel text-white' : ''}`}
-                                onClick={() => setMobileTab(t)}>
-                                {t === 'map' ? '🗺️' : t === 'actions' ? '🎮' : '📜'}
-                            </button>
-                        ))}
-                    </div>
-
-                    {/* Dice overlay */}
-                    {showDiceOverlay && (
-                        <DiceOverlay diceCount={diceOverlayConfig.count} title={diceOverlayConfig.title}
-                            onClose={() => setShowDiceOverlay(false)}
-                            onComplete={(rolls) => { if (diceCallback) diceCallback(rolls); }} />
-                    )}
-                </div>
-            );
-        }
-
-        // =====================================================
-        // 检定模块
-        // =====================================================
-        function CheckModule({ characters }) {
-            const [difficulty, setDifficulty] = useState('normal');
-            const [candyUsed, setCandyUsed] = useState(false);
-            const [selectedCharId, setSelectedCharId] = useState('');
-            const [rolls, setRolls] = useState([]);
-            const [rolling, setRolling] = useState(false);
-            const [result, setResult] = useState(null);
-
-            // Joint check state
-            const [jointMode, setJointMode] = useState(false);
-            const [jointChars, setJointChars] = useState([]);
-            const [jointRolls, setJointRolls] = useState({});
-            const [jointResult, setJointResult] = useState(null);
-
-            const diff = CHECK_DIFFICULTIES[difficulty];
-            const effectiveDiff = candyUsed
-                ? Object.keys(CHECK_DIFFICULTIES)[Math.max(0, Object.keys(CHECK_DIFFICULTIES).indexOf(difficulty) - 1)]
-                : difficulty;
-            const eff = CHECK_DIFFICULTIES[effectiveDiff];
-
-            const doRoll = () => {
-                if (eff.dice === 0) {
-                    setResult({ success: true, rolls: [] });
-                    return;
-                }
-                setRolling(true);
-                let frame = 0;
-                const interval = setInterval(() => {
-                    setRolls(Array.from({length: eff.dice}, () => rollD6()));
-                    frame++;
-                    if (frame >= 10) {
-                        clearInterval(interval);
-                        const final = Array.from({length: eff.dice}, () => rollD6());
-                        setRolls(final);
-                        setRolling(false);
-                        const succ = final.filter(r => r >= 5).length;
-                        setResult({ success: succ >= eff.need, rolls: final, successes: succ });
-                    }
-                }, 70);
-            };
-
-            const toggleJointChar = (id) => {
-                setJointChars(prev =>
-                    prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
-                );
-            };
-
-            const doJointRoll = () => {
-                setRolling(true);
-                let frame = 0;
-                const newRolls = {};
-                const interval = setInterval(() => {
-                    jointChars.forEach(id => {
-                        newRolls[id] = [rollD6(), rollD6()];
-                    });
-                    setJointRolls({...newRolls});
-                    frame++;
-                    if (frame >= 10) {
-                        clearInterval(interval);
-                        jointChars.forEach(id => {
-                            newRolls[id] = [rollD6(), rollD6()];
-                        });
-                        setJointRolls({...newRolls});
-                        setRolling(false);
-                        // Check matching numbers
-                        const allNums = jointChars.flatMap(id => newRolls[id]);
-                        const numCount = {};
-                        allNums.forEach(n => { numCount[n] = (numCount[n] || 0) + 1; });
-                        const hasMatch = Object.values(numCount).some(c => c >= 2);
-                        setJointResult({
-                            success: hasMatch,
-                            rolls: {...newRolls},
-                            matched: hasMatch ? Object.entries(numCount).filter(([_,c]) => c >= 2).map(([n]) => parseInt(n)) : [],
-                        });
-                    }
-                }, 70);
-            };
-
-            const resetRoll = () => {
-                setRolls([]);
-                setResult(null);
-                setRolling(false);
-            };
-            const resetJoint = () => {
-                setJointRolls({});
-                setJointResult(null);
-                setRolling(false);
-            };
-
-            // Get char name by id
-            const getCharName = (id) => characters.find(c => c.id === id)?.name || '未知';
-
-            return (
-                <div className="h-full overflow-y-auto p-4 md:p-8">
-                    <div className="max-w-2xl mx-auto space-y-6">
-                        <div>
-                            <div className="text-2xl font-black tracking-[0.1em] mb-1">🎲 检定辅助</div>
-                            <div className="text-[10px] text-gray-400 font-mono">D6 DICE POOL CHECKER</div>
-                        </div>
-
-                        {/* Mode toggle */}
-                        <div className="flex gap-2">
-                            <button className={`btn flex-1 ${!jointMode ? 'bg-caramel text-white' : ''}`}
-                                onClick={() => setJointMode(false)}>单人检定</button>
-                            <button className={`btn flex-1 ${jointMode ? 'bg-caramel text-white' : ''}`}
-                                onClick={() => setJointMode(true)}>联合检定</button>
-                        </div>
-
-                        {!jointMode ? (
-                            <>
-                                {/* Single check */}
-                                <div>
-                                    <div className="text-xs font-black text-caramel mb-2">检定难度</div>
-                                    <div className="grid grid-cols-3 md:grid-cols-6 gap-2">
-                                        {Object.entries(CHECK_DIFFICULTIES).map(([key, d]) => (
-                                            <button key={key}
-                                                className={`btn btn-sm text-center ${difficulty === key ? 'bg-caramel text-white' : ''}`}
-                                                onClick={() => { setDifficulty(key); resetRoll(); }}>
-                                                <div className="text-xs">{d.label}</div>
-                                                <div className="text-[9px] opacity-70">{d.desc}</div>
-                                            </button>
-                                        ))}
-                                    </div>
-                                </div>
-
-                                {/* Candy reduction */}
-                                <div className="flex items-center gap-3 bg-white border-2 border-caramel p-3 shadow-hard-sm">
-                                    <span className="text-sm font-black">🍬 糖果降难度:</span>
-                                    <button className={`btn btn-sm ${candyUsed ? 'bg-strawberry text-white' : ''}`}
-                                        onClick={() => { setCandyUsed(!candyUsed); resetRoll(); }}>
-                                        {candyUsed ? '已使用 (难度-1)' : '不使用'}
-                                    </button>
-                                    {candyUsed && (
-                                        <span className="text-[10px] text-strawberry">
-                                            {diff.label} → {CHECK_DIFFICULTIES[effectiveDiff].label}
-                                        </span>
-                                    )}
-                                </div>
-
-                                {/* Effective difficulty */}
-                                <div className="bg-vanilla border-2 border-caramel p-4 text-center">
-                                    <div className="text-xs text-gray-500 mb-1">实际检定</div>
-                                    <div className="text-xl font-black">{CHECK_DIFFICULTIES[effectiveDiff].label}</div>
-                                    <div className="text-sm text-gray-500">{eff.desc}</div>
-                                    {eff.dice === 0 ? (
-                                        <div className="text-matcha font-bold mt-2">自动成功！</div>
-                                    ) : (
-                                        <div className="font-mono text-lg mt-2">{eff.dice}D6 · 需要{eff.need}成功</div>
-                                    )}
-                                </div>
-
-                                {/* Roll button */}
-                                {eff.dice > 0 && (
-                                    <button className="btn btn-primary btn-lg w-full" onClick={doRoll} disabled={rolling}>
-                                        {rolling ? '🎲 掷骰中...' : '🎲 掷 ' + eff.dice + 'D6'}
-                                    </button>
-                                )}
-
-                                {/* Dice display */}
-                                {rolls.length > 0 && (
-                                    <div className="bg-white border-2 border-caramel p-4 shadow-hard text-center">
-                                        <div className="flex flex-wrap justify-center gap-2 mb-3">
-                                            {rolls.map((r, i) => (
-                                                <div key={i} className={`d6-die ${rolling ? 'rolling' : (r >= 5 ? 'success' : 'fail')}`}>
-                                                    {r}
-                                                </div>
-                                            ))}
-                                        </div>
-                                        {result && (
-                                            <div className={`text-lg font-black ${result.success ? 'text-matcha' : 'text-strawberry'}`}>
-                                                {result.success ? '✨ 检定成功！' : '💨 检定失败'}
-                                                <span className="text-sm font-normal ml-2">
-                                                    ({result.successes || 0}成功 / 需要{eff.need})
-                                                </span>
-                                            </div>
-                                        )}
-                                        {!rolling && result && (
-                                            <button className="btn btn-sm mt-3" onClick={resetRoll}>🔄 重新检定</button>
-                                        )}
-                                    </div>
-                                )}
-                            </>
-                        ) : (
-                            <>
-                                {/* Joint check */}
-                                <div>
-                                    <div className="text-xs font-black text-caramel mb-2">选择参与者 (每人投2D6)</div>
-                                    <div className="flex flex-wrap gap-2 mb-4">
-                                        {characters.filter(c => c.type === 'player').map(c => (
-                                            <button key={c.id}
-                                                className={`btn btn-sm ${jointChars.includes(c.id) ? 'bg-golden' : ''}`}
-                                                onClick={() => toggleJointChar(c.id)}>
-                                                {c.name} {jointChars.includes(c.id) ? '✓' : ''}
-                                            </button>
-                                        ))}
-                                        {characters.filter(c => c.type === 'player').length === 0 && (
-                                            <div className="text-sm text-gray-400">请先在角色管理中创建角色</div>
-                                        )}
-                                    </div>
-                                </div>
-
-                                {jointChars.length >= 2 && (
-                                    <>
-                                        <div className="bg-vanilla border-2 border-caramel p-3 text-sm text-center">
-                                            {jointChars.length}人联合检定 — 出现相同数字即成功
-                                        </div>
-                                        <button className="btn btn-primary btn-lg w-full" onClick={doJointRoll} disabled={rolling}>
-                                            {rolling ? '🎲 掷骰中...' : `🎲 联合掷骰 (${jointChars.length}人×2D6)`}
-                                        </button>
-                                    </>
-                                )}
-
-                                {/* Joint results */}
-                                {Object.keys(jointRolls).length > 0 && (
-                                    <div className="bg-white border-2 border-caramel p-4 shadow-hard">
-                                        {jointChars.map(id => (
-                                            <div key={id} className="flex items-center gap-3 mb-2">
-                                                <span className="text-sm font-bold w-20">{getCharName(id)}:</span>
-                                                {(jointRolls[id] || []).map((r, i) => (
-                                                    <span key={i} className={`d6-die w-8 h-8 text-sm ${rolling ? 'rolling' : (jointResult?.matched?.includes(r) ? 'success' : '')}`}>
-                                                        {r}
-                                                    </span>
-                                                ))}
-                                            </div>
-                                        ))}
-                                        {jointResult && (
-                                            <div className={`text-center mt-3 pt-3 border-t-2 border-dashed border-gray-200 text-lg font-black ${jointResult.success ? 'text-matcha' : 'text-strawberry'}`}>
-                                                {jointResult.success
-                                                    ? `✨ 联合成功！相同数字: ${jointResult.matched.join(', ')}`
-                                                    : '💨 联合失败 — 没有相同数字'}
-                                            </div>
-                                        )}
-                                        {!rolling && jointResult && (
-                                            <button className="btn btn-sm mt-3 w-full" onClick={resetJoint}>🔄 重新检定</button>
-                                        )}
-                                    </div>
-                                )}
-                            </>
-                        )}
-                    </div>
-                </div>
-            );
-        }
-
-        // =====================================================
-        // 规则速查模块
-        // =====================================================
-        function ReferenceModule() {
-            return (
-                <div className="h-full overflow-y-auto p-4 md:p-8">
-                    <div className="max-w-3xl mx-auto space-y-6">
-                        <div>
-                            <div className="text-2xl font-black tracking-[0.1em] mb-1">📖 规则速查</div>
-                            <div className="text-[10px] text-gray-400 font-mono">QUICK REFERENCE</div>
-                        </div>
-
-                        {/* 购点表 */}
-                        <div className="bg-white border-2 border-caramel p-4 shadow-hard">
-                            <div className="text-sm font-black mb-3">📐 属性购点表</div>
-                            <div className="overflow-x-auto">
-                                <table className="w-full text-sm">
-                                    <thead>
-                                        <tr className="border-b-2 border-caramel">
-                                            <th className="p-2 text-left">属性值</th>
-                                            <th className="p-2 text-center">2</th>
-                                            <th className="p-2 text-center">3</th>
-                                            <th className="p-2 text-center">4</th>
-                                            <th className="p-2 text-center">5</th>
-                                            <th className="p-2 text-center">6</th>
-                                            <th className="p-2 text-center">7</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <tr className="border-b border-gray-100">
-                                            <td className="p-2 font-bold">花费点数</td>
-                                            <td className="p-2 text-center font-mono">0</td>
-                                            <td className="p-2 text-center font-mono">1</td>
-                                            <td className="p-2 text-center font-mono">2</td>
-                                            <td className="p-2 text-center font-mono">3</td>
-                                            <td className="p-2 text-center font-mono">5</td>
-                                            <td className="p-2 text-center font-mono">7</td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                            <div className="text-[10px] text-gray-400 mt-2">初始全2点，共12自由点。预设: 6,5,4,4。</div>
-                        </div>
-
-                        {/* 检定表 */}
-                        <div className="bg-white border-2 border-caramel p-4 shadow-hard">
-                            <div className="text-sm font-black mb-3">🎲 检定难度表 (D6骰子池, 5-6=成功)</div>
-                            <div className="space-y-2 text-sm">
-                                {Object.entries(CHECK_DIFFICULTIES).map(([key, d]) => (
-                                    <div key={key} className="flex items-center gap-3 p-2 border-b border-gray-100">
-                                        <span className="font-bold w-20">{d.label}</span>
-                                        <span className="font-mono text-xs bg-vanilla px-2 py-0.5">{d.desc}</span>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-
-                        {/* 战斗规则 */}
-                        <div className="bg-white border-2 border-caramel p-4 shadow-hard">
-                            <div className="text-sm font-black mb-3">⚔️ 战斗速查</div>
-                            <div className="space-y-2 text-xs">
-                                <div className="p-2 bg-vanilla"><span className="font-bold">先攻:</span> D6 + 速度值，从高到低排序</div>
-                                <div className="p-2 bg-vanilla"><span className="font-bold">固体护甲:</span> 战斗开始时固体角色获得护甲 = 防御力</div>
-                                <div className="p-2 bg-vanilla"><span className="font-bold">攻击:</span> 投攻击力个D6，成功数 = 攻击值</div>
-                                <div className="p-2 bg-vanilla"><span className="font-bold">防御:</span> 投防御力个D6，成功数 = 防御值</div>
-                                <div className="p-2 bg-vanilla"><span className="font-bold">伤害:</span> 攻击值 > 防御值 → 差值扣血 (先扣护甲)</div>
-                                <div className="p-2 bg-vanilla"><span className="font-bold">防御递减:</span> 每回合结束所有人防御力-1</div>
-                                <div className="p-2 bg-vanilla"><span className="font-bold">移动:</span> ≤速度值格，水平/垂直</div>
-                                <div className="p-2 bg-vanilla"><span className="font-bold">固体范围:</span> 距离1的4格</div>
-                                <div className="p-2 bg-vanilla"><span className="font-bold">液体范围:</span> 距离2+，每超1格攻击力-2</div>
-                                <div className="p-2 bg-vanilla"><span className="font-bold">小糖果:</span> 检定降1级难度 / 战斗+1攻防值，最多3颗</div>
-                            </div>
-                        </div>
-
-                        {/* 食物特性示例 */}
-                        <div className="bg-white border-2 border-caramel p-4 shadow-hard">
-                            <div className="text-sm font-black mb-3">🍞 食物特性示例</div>
-                            <div className="space-y-2">
-                                {FOOD_TRAIT_EXAMPLES.map((ex, i) => (
-                                    <div key={i} className="p-2 border-b border-gray-100 text-xs">
-                                        <div className="flex items-center gap-2 mb-1">
-                                            <span className="font-bold">{ex.food}</span>
-                                            <span className={`badge ${ex.type === '被动' ? 'badge-solid' : 'badge-liquid'}`}>{ex.type}</span>
-                                        </div>
-                                        <div><span className="font-bold text-strawberry">{ex.name}:</span> {ex.desc}</div>
-                                    </div>
-                                ))}
-                            </div>
+                    <div className="bg-white border-l-2 border-caramel flex flex-col">
+                        <div className="p-2 border-b-2 border-caramel text-sm font-black">📜 日志</div>
+                        <div className="flex-1 overflow-y-auto p-2 font-mono text-[10px] leading-relaxed bg-cream" ref={logRef}>
+                            {logs.map((l,i)=><div key={i} className={l.type==='damage'?'text-strawberry font-bold':l.type==='system'?'text-gray-400':l.type==='roll'?'text-ocean':''}>{l.text}</div>)}
                         </div>
                     </div>
                 </div>
             );
         }
 
-        // =====================================================
-        // App 主组件
-        // =====================================================
         function App() {
-            const loadState = () => { try { const s = localStorage.getItem('bread-knight-save'); if (s) { const d = JSON.parse(s); return { characters: d.characters || [], logs: d.logs || [] }; } } catch(e) {} return { characters: [], logs: [] }; };
-            const savedState = useRef(loadState());
             const [view, setView] = useState('setup');
-            const [characters, setCharacters] = useState(savedState.current.characters);
-            const [logs, setLogs] = useState(savedState.current.logs);
-            useEffect(() => { try { localStorage.setItem('bread-knight-save', JSON.stringify({ characters, logs })); } catch(e) {} }, [characters, logs]);
+            const [characters, setCharacters] = useState([]);
+            const [logs, setLogs] = useState([]);
             const [history, setHistory] = useState([]);
             const [toasts, setToasts] = useState([]);
 
-            const showToast = (message, type = 'success') => {
-                const id = Date.now();
-                setToasts(prev => [...prev, { id, message, type }]);
-            };
-            const removeToast = (id) => {
-                setToasts(prev => prev.filter(t => t.id !== id));
-            };
+            const showToast = (msg, type='success') => { const id = Date.now(); setToasts(p=>[...p,{id,msg,type}]); };
+            const removeToast = (id) => setToasts(p=>p.filter(t=>t.id!==id));
+            const addLog = (text, type='system') => setLogs(p=>[...p,{text,type,time:Date.now()}]);
+            const updateChar = (id, updates) => setCharacters(p=>p.map(c=>c.id===id?{...c,...updates}:c));
+            const addCharacter = (char) => setCharacters(p=>[...p,char]);
 
-            const addLog = (text, type = 'system') => {
-                setLogs(prev => [...prev, { text, type, time: Date.now() }]);
-            };
+            const saveToHistory = () => setHistory(p=>[...p.slice(-19),{characters:JSON.parse(JSON.stringify(characters)),logs:[...logs]}]);
+            const undo = () => { if (!history.length) return; const last = history[history.length-1]; setCharacters(last.characters); setLogs(last.logs); setHistory(p=>p.slice(0,-1)); };
 
-            const updateChar = (id, updates) => {
-                setCharacters(prev => prev.map(c => c.id === id ? { ...c, ...updates } : c));
-            };
-
-            const addCharacter = (char) => {
-                setCharacters(prev => [...prev, char]);
-            };
-
-            const saveToHistory = () => {
-                setHistory(prev => [...prev.slice(-19), {
-                    characters: JSON.parse(JSON.stringify(characters)),
-                    logs: [...logs]
-                }]);
-            };
-
-            const undo = () => {
-                if (history.length === 0) return;
-                const last = history[history.length - 1];
-                setCharacters(last.characters);
-                setLogs(last.logs);
-                setHistory(prev => prev.slice(0, -1));
-            };
-
-            // 存档导出
             const exportSave = (name) => {
-                const saveData = {
-                    version: "1.0",
-                    name,
-                    timestamp: new Date().toISOString(),
-                    characters,
-                    logs,
-                };
-                const blob = new Blob([JSON.stringify(saveData, null, 2)], { type: 'text/plain' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = `面包骑士_${name}_${new Date().toLocaleDateString().replace(/\//g, '-')}.txt`;
-                a.click();
-                URL.revokeObjectURL(url);
+                const data = {version:"1.0",name,timestamp:new Date().toISOString(),characters,logs};
+                const blob = new Blob([JSON.stringify(data,null,2)],{type:'text/plain'});
+                const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `面包骑士_${name}.txt`; a.click();
                 showToast('存档已导出！');
             };
-
-            // 存档导入
             const importSave = (file) => {
                 const reader = new FileReader();
-                reader.onload = (e) => {
-                    try {
-                        const data = JSON.parse(e.target.result);
-                        if (data.characters) {
-                            setCharacters(data.characters);
-                            setLogs(data.logs || []);
-                            addLog(`📂 已加载存档: ${data.name}`, 'system');
-                            showToast(`已加载存档: ${data.name}`);
-                        } else {
-                            alert('存档格式错误');
-                        }
-                    } catch (err) {
-                        alert('存档格式错误: ' + err.message);
-                    }
-                };
+                reader.onload = (e) => { try { const d = JSON.parse(e.target.result); if(d.characters){setCharacters(d.characters);setLogs(d.logs||[]);addLog(`📂 已加载:${d.name}`,'system');showToast(`已加载:${d.name}`);} } catch(err) { alert('格式错误'); } };
                 reader.readAsText(file);
             };
-
-            // 导出战斗日志
-            const exportLogsToTxt = () => {
-                const text = logs.map(l => `[${l.type}] ${l.text}`).join('\n');
-                const blob = new Blob([text], { type: 'text/plain' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = `面包骑士_战斗日志_${new Date().toLocaleDateString().replace(/\//g, '-')}.txt`;
-                a.click();
-                URL.revokeObjectURL(url);
-                showToast('日志已导出！');
-            };
-
-            const resetAll = () => {
-                if (confirm('确认清空所有数据？此操作不可撤销！')) {
-                    setCharacters([]);
-                    setLogs([]);
-                    setHistory([]);
-                    localStorage.removeItem('bread-knight-save');
-                    showToast('数据已清空', 'error');
-                }
-            };
-
-            const newCombat = () => {
-                // Reset combat state for characters
-                setCharacters(prev => prev.map(c => ({
-                    ...c,
-                    isRetreated: false,
-                    armor: 0,
-                    initiative: 0,
-                    actionUsed: { move: false, standard: false, reaction: false },
-                    hp: c.maxHp,
-                    foodTrait: { ...c.foodTrait, cooldownRemaining: 0 },
-                })));
-                setLogs([]);
-            };
+            const resetAll = () => { if(confirm('确认清空所有数据？')){setCharacters([]);setLogs([]);setHistory([]);showToast('已清空','error');} };
+            const newCombat = () => { setCharacters(p=>p.map(c=>({...c,isRetreated:false,armor:0,initiative:0,actionUsed:{move:false,standard:false,reaction:false},hp:c.maxHp,foodTrait:{...c.foodTrait,cooldownRemaining:0}}))); setLogs([]); };
 
             return (
-                <div className="main-layout">
+                <div style={{height:'100%',display:'flex',flexDirection:'column',overflow:'hidden'}}>
                     <Header view={view} setView={setView} />
-                    <main>
-                        {view === 'setup' && (
-                            <SetupModule
-                                characters={characters}
-                                setCharacters={setCharacters}
-                                updateChar={updateChar}
-                                exportSave={exportSave}
-                                importSave={importSave}
-                                resetAll={resetAll}
-                            />
-                        )}
-                        {view === 'combat' && (
-                            <CombatModule
-                                characters={characters}
-                                updateChar={updateChar}
-                                addCharacter={addCharacter}
-                                logs={logs}
-                                addLog={addLog}
-                                exportLogsToTxt={exportLogsToTxt}
-                                endCombat={() => {}}
-                                newCombat={newCombat}
-                            />
-                        )}
-                        {view === 'check' && (
-                            <CheckModule characters={characters} />
-                        )}
-                        {view === 'reference' && (
-                            <ReferenceModule />
-                        )}
+                    <main style={{flex:1,overflow:'hidden'}}>
+                        {view==='setup' && <SetupModule characters={characters} setCharacters={setCharacters} updateChar={updateChar} exportSave={exportSave} importSave={importSave} resetAll={resetAll} />}
+                        {view==='combat' && <CombatModule characters={characters} updateChar={updateChar} addCharacter={addCharacter} logs={logs} addLog={addLog} exportLogsToTxt={()=>{}} endCombat={()=>{}} newCombat={newCombat} />}
+                        {view==='check' && <div className="flex items-center justify-center h-full text-gray-400 text-lg">🎲 检定模块 (开发中)</div>}
+                        {view==='reference' && <div className="flex items-center justify-center h-full text-gray-400 text-lg">📖 规则速查 (开发中)</div>}
                     </main>
-
-                    {/* Undo button */}
-                    {history.length > 0 && (
-                        <button className="fixed bottom-4 left-4 z-50 btn btn-sm bg-white" onClick={undo}
-                            title="撤销上一步">
-                            ↩ 撤销 ({history.length})
-                        </button>
-                    )}
-
-                    {/* Toast container */}
-                    <div className="fixed top-4 right-4 z-[10000] space-y-2">
-                        {toasts.map(t => (
-                            <Toast key={t.id} message={t.message} type={t.type} onClose={() => removeToast(t.id)} />
-                        ))}
+                    <div style={{position:'fixed',top:8,right:8,zIndex:9999}}>
+                        {toasts.map(t=>(<div key={t.id} className="bg-matcha text-white px-3 py-2 font-bold text-sm shadow-hard-sm border-2 border-caramel mb-1 cursor-pointer" onClick={()=>removeToast(t.id)}>{t.msg}</div>))}
                     </div>
+                    {history.length>0 && <button className="btn btn-sm fixed bottom-4 left-4 z-50 bg-white" onClick={undo}>↩ 撤销({history.length})</button>}
                 </div>
             );
         }
 
-        // =====================================================
-        // 渲染
-        // =====================================================
         ReactDOM.render(<App />, document.getElementById('root'));
+        console.log('App mounted successfully!');
     </script>
 </body>
 </html>
