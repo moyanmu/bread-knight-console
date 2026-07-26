@@ -2119,9 +2119,32 @@
         // App 主组件
         // =====================================================
         function App() {
+            // Load saved state from localStorage
+            const loadState = () => {
+                try {
+                    const saved = localStorage.getItem('bread-knight-save');
+                    if (saved) {
+                        const data = JSON.parse(saved);
+                        return {
+                            characters: data.characters || [],
+                            logs: data.logs || [],
+                        };
+                    }
+                } catch (e) {}
+                return { characters: [], logs: [] };
+            };
+            const savedState = loadState();
+
             const [view, setView] = useState('setup');
-            const [characters, setCharacters] = useState([]);
-            const [logs, setLogs] = useState([]);
+            const [characters, setCharacters] = useState(savedState.characters);
+            const [logs, setLogs] = useState(savedState.logs);
+
+            // Autosave to localStorage whenever characters or logs change
+            useEffect(() => {
+                try {
+                    localStorage.setItem('bread-knight-save', JSON.stringify({ characters, logs }));
+                } catch (e) {}
+            }, [characters, logs]);
             const [history, setHistory] = useState([]);
             const [toasts, setToasts] = useState([]);
 
@@ -2218,6 +2241,7 @@
                     setCharacters([]);
                     setLogs([]);
                     setHistory([]);
+                    localStorage.removeItem('bread-knight-save');
                     showToast('数据已清空', 'error');
                 }
             };
