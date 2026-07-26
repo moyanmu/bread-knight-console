@@ -446,8 +446,17 @@
             );
         }
 
-        ReactDOM.render(<App />, document.getElementById('root'));
-        console.log('App mounted successfully!');
+        // Debug: show a visible indicator that React mounted
+        const rootEl = document.getElementById('root');
+        rootEl.innerHTML = '<div style="padding:40px;font-family:sans-serif;background:#FFF8F0;height:100%;"><h1>⏳ 正在加载 React...</h1></div>';
+
+        try {
+            ReactDOM.render(<App />, document.getElementById('root'));
+            console.log('App mounted successfully!');
+        } catch(e) {
+            document.getElementById('root').innerHTML = '<div style="padding:40px;font-family:sans-serif;background:#FFEBEE;height:100%;"><h1>❌ React 渲染失败</h1><pre style="color:red;">' + e.message + '\n' + e.stack + '</pre></div>';
+            console.error('Render failed:', e);
+        }
     </script>
 </body>
 </html>
