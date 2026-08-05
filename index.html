@@ -652,12 +652,24 @@
             const wsRef = useRef(null);
             const skipSyncRef = useRef(false); // 防止自己广播的状态被自己应用后再次广播
             const myCidRef = useRef('');
+            const lastMsgRef = useRef(Date.now());   // 最后收到服务器消息的时间
+            const syncTimerRef = useRef(null);       // 定期拉取定时器
+            const watchdogRef = useRef(null);        // 假死检测定时器
+
+            const applyRemoteState = (st) => {
+                skipSyncRef.current = true;
+                if (st?.characters) setCharacters(st.characters);
+                if (st?.logs) setLogs(st.logs);
+                if (st?.combatState) setCombatState(st.combatState);
+                setTimeout(() => skipSyncRef.current = false, 100);
+            };
 
             const onConnected = (socket, code, cid, isCreator) => {
                 wsRef.current = socket;
                 myCidRef.current = cid;
                 connectInfoRef.current = { code, isCreator };
                 reconnectRef.current = true;   // 允许自动重连
+                lastMsgRef.current = Date.now();
                 setOnline(true);
                 setRoomId(code);
                 setMyClientId(cid);
@@ -665,6 +677,7 @@
                 socket.onmessage = (e) => {
                     try {
                         const d = JSON.parse(e.data);
+                        lastMsgRef.current = Date.now();
                         if (d.type === 'init') {
                             // 初始状态：服务器状态是权威，覆盖本地
                             const serverState = d.state || {};
@@ -692,6 +705,10 @@
                         if (d.type === 'players') setPlayers(d.players);
                         if (d.type === 'log') addLog(d.text, 'system');
                         if (d.type === 'pong') { /* 心跳回应，连接正常 */ }
+                        if (d.type === 'sync-res') {
+                            // 兜底同步：服务器当前状态 (即使广播丢了也能拉取)
+                            applyRemoteState(d.state);
+                        }
                     } catch(err) {}
                 };
                 // 心跳保活：每20秒ping一次，保持WebSocket活跃
@@ -699,6 +716,18 @@
                 heartbeatRef.current = setInterval(() => {
                     if (socket.readyState === 1) socket.send(JSON.stringify({ type: 'ping' }));
                 }, 20000);
+                // 兜底同步：每5秒拉取一次服务器最新状态
+                if (syncTimerRef.current) clearInterval(syncTimerRef.current);
+                syncTimerRef.current = setInterval(() => {
+                    if (socket.readyState === 1) socket.send(JSON.stringify({ type: 'sync-req' }));
+                }, 5000);
+                // 假死检测：18秒没收到任何服务器消息 → 主动断开触发重连
+                if (watchdogRef.current) clearInterval(watchdogRef.current);
+                watchdogRef.current = setInterval(() => {
+                    if (Date.now() - lastMsgRef.current > 18000) {
+                        try { socket.close(); } catch(e) {}
+                    }
+                }, 5000);
                 // 注意：加入者不再发送本地状态覆盖服务器，等待 init 应用服务器状态
             };
 
@@ -707,6 +736,8 @@
                 setRoomId('');
                 setPlayers([]);
                 if (heartbeatRef.current) { clearInterval(heartbeatRef.current); heartbeatRef.current = null; }
+                if (syncTimerRef.current) { clearInterval(syncTimerRef.current); syncTimerRef.current = null; }
+                if (watchdogRef.current) { clearInterval(watchdogRef.current); watchdogRef.current = null; }
                 if (wsRef.current) { try { wsRef.current.close(); } catch(e){} }
                 wsRef.current = null;
                 // 自动重连：非手动断开时，3秒后重连
