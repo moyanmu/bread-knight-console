@@ -537,7 +537,7 @@
         // Cloudflare Worker 地址 (已部署)
         const WORKER_URL = 'https://bread-knight-sync.bread-knight-sync.workers.dev';
 
-        function MultiplayerPanel({ onConnected, onDisconnected, connected, roomId, players, wsRef }) {
+        function MultiplayerPanel({ onConnected, onDisconnected, connected, roomId, players, wsRef, onShowRoomCode }) {
             const [name, setName] = useState(localStorage.getItem('bks-name') || '');
             const [joinCode, setJoinCode] = useState('');
             const [busy, setBusy] = useState(false);
@@ -552,6 +552,8 @@
                     const res = await fetch(WORKER_URL + '/api/room', { method: 'POST' });
                     const d = await res.json();
                     if (d.roomId) {
+                        setMsg(`房间创建成功: ${d.roomId}`);
+                        onShowRoomCode && onShowRoomCode(d.roomId);
                         connect(d.roomId);
                     } else {
                         setMsg(d.error || '创建失败');
@@ -588,15 +590,20 @@
             if (connected && roomId) {
                 return (
                     <div className="bg-matcha text-white border-2 border-caramel shadow-hard-sm p-3 mb-3">
-                        <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-black">🟢 已联机</span>
-                            <span className="font-mono font-black text-lg">房间 {roomId}</span>
-                            <span className="text-xs">👥 {players.length}人在线</span>
+                        <div className="text-[10px] font-black opacity-80 mb-1">🟢 已联机 · 👥 {players.length}人在线</div>
+                        {/* 醒目的房间号 */}
+                        <div className="bg-white border-2 border-caramel p-2 text-center mb-2 shadow-hard-sm">
+                            <div className="text-[9px] text-caramel font-black tracking-widest mb-1">把下面的房间号发给队友</div>
+                            <div className="font-mono font-black text-3xl text-caramel tracking-[0.2em] select-all">{roomId}</div>
+                            <button className="btn btn-sm mt-2 bg-caramel text-white"
+                                onClick={() => { navigator.clipboard?.writeText(roomId); setMsg('已复制房间号!'); }}>
+                                📋 复制房间号
+                            </button>
                         </div>
-                        <div className="flex items-center gap-1 mt-2 flex-wrap">
+                        <div className="flex items-center gap-1 flex-wrap mb-2">
                             {players.map((p,i)=><span key={i} className="badge bg-white/20 text-white text-[10px] px-2 py-0.5 border border-white/40">{p}</span>)}
                         </div>
-                        <button className="btn btn-sm mt-2 bg-white text-caramel"
+                        <button className="btn btn-sm bg-white text-caramel"
                             onClick={() => { wsRef.current?.close(); onDisconnected(); }}>
                             ⏹ 断开联机
                         </button>
@@ -731,7 +738,8 @@
                                     <summary className="cursor-pointer px-3 py-2 font-black text-sm bg-ocean text-white">🌐 多人联机</summary>
                                     <div className="p-3">
                                         <MultiplayerPanel onConnected={onConnected} onDisconnected={onDisconnected}
-                                            connected={online} roomId={roomId} players={players} wsRef={wsRef} />
+                                            connected={online} roomId={roomId} players={players} wsRef={wsRef}
+                                            onShowRoomCode={(code) => showToast(`🏠 房间已创建! 房间号: ${code}`, 'success')} />
                                     </div>
                                 </details>
                             ) : (
