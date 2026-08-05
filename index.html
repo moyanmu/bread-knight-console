@@ -423,34 +423,51 @@
             impossible:{label:'不可能',dice:3,need:3,desc:'3骰全成功'},
         };
 
-        function CheckModule({ characters }) {
+        function CheckModule({ characters, checkState, setCheckState, myName }) {
             const [diff, setDiff] = useState('normal');
             const [candy, setCandy] = useState(false);
-            const [rolls, setRolls] = useState([]);
             const [rolling, setRolling] = useState(false);
-            const [result, setResult] = useState(null);
+            const [animRolls, setAnimRolls] = useState([]);      // 本地动画骰子
+            const [animJoint, setAnimJoint] = useState({});       // 本地动画联合骰子
             const [jointMode, setJointMode] = useState(false);
             const [jointChars, setJointChars] = useState([]);
-            const [jointRolls, setJointRolls] = useState({});
-            const [jointDone, setJointDone] = useState(null);
 
             const d = CHECK_DIFF[diff];
             const effKey = candy ? Object.keys(CHECK_DIFF)[Math.max(0, Object.keys(CHECK_DIFF).indexOf(diff)-1)] : diff;
             const eff = CHECK_DIFF[effKey];
+            const who = myName || '玩家';
 
+            // 单人检定：本地动画 → 广播最终结果
             const doRoll = () => {
-                if (eff.dice===0) { setResult({success:true,rolls:[],successes:0}); return; }
-                setRolling(true); let f=0;
-                const iv = setInterval(()=>{ setRolls(Array.from({length:eff.dice},()=>rollD6())); f++; if(f>=10){clearInterval(iv);const r=Array.from({length:eff.dice},()=>rollD6());setRolls(r);setRolling(false);setResult({success:r.filter(n=>n>=5).length>=eff.need,rolls:r,successes:r.filter(n=>n>=5).length});} },70);
+                if (eff.dice===0) {
+                    setCheckState({ type:'single', rolledBy:who, difficulty:eff.label, dice:0, need:0, rolls:[], successes:0, success:true, ts:Date.now() });
+                    return;
+                }
+                setRolling(true); setAnimRolls([]); let f=0;
+                const iv = setInterval(()=>{ setAnimRolls(Array.from({length:eff.dice},()=>rollD6())); f++; if(f>=10){clearInterval(iv);
+                    const r=Array.from({length:eff.dice},()=>rollD6());
+                    setAnimRolls(r); setRolling(false);
+                    setCheckState({ type:'single', rolledBy:who, difficulty:eff.label, dice:eff.dice, need:eff.need, rolls:r, successes:r.filter(n=>n>=5).length, success:r.filter(n=>n>=5).length>=eff.need, ts:Date.now() });
+                } },70);
             };
 
+            // 联合检定：本地动画 → 广播最终结果
             const doJoint = () => {
-                setRolling(true); let f=0; const nr={};
-                const iv = setInterval(()=>{ jointChars.forEach(id=>{nr[id]=[rollD6(),rollD6()];}); setJointRolls({...nr}); f++; if(f>=10){clearInterval(iv);jointChars.forEach(id=>{nr[id]=[rollD6(),rollD6()];});setJointRolls({...nr});setRolling(false);
+                setRolling(true); setAnimJoint({}); let f=0; const nr={};
+                const iv = setInterval(()=>{ jointChars.forEach(id=>{nr[id]=[rollD6(),rollD6()];}); setAnimJoint({...nr}); f++; if(f>=10){clearInterval(iv);
+                    jointChars.forEach(id=>{nr[id]=[rollD6(),rollD6()];}); setAnimJoint({...nr}); setRolling(false);
                     const all=jointChars.flatMap(id=>nr[id]); const cnt={}; all.forEach(n=>{cnt[n]=(cnt[n]||0)+1;});
                     const match=Object.entries(cnt).filter(([,c])=>c>=2).map(([n])=>parseInt(n));
-                    setJointDone({success:match.length>0,rolls:{...nr},matched:match}); } },70);
+                    const names={}; jointChars.forEach(id=>{names[id]=characters.find(c=>c.id===id)?.name||'?';});
+                    setCheckState({ type:'joint', rolledBy:who, jointRolls:{...nr}, jointNames:names, matched:match, success:match.length>0, ts:Date.now() });
+                } },70);
             };
+
+            // 显示用的骰子：动画中显示本地，结束后显示 checkState
+            const dispSingle = rolling ? animRolls : (checkState?.type==='single' ? checkState.rolls : []);
+            const dispSingleResult = !rolling && checkState?.type==='single' ? checkState : null;
+            const dispJoint = rolling ? animJoint : (checkState?.type==='joint' ? checkState.jointRolls : {});
+            const dispJointResult = !rolling && checkState?.type==='joint' ? checkState : null;
 
             return (
                 <div className="h-full overflow-y-auto p-4 md:p-8">
@@ -460,32 +477,76 @@
                             <button className={`btn btn-sm ${!jointMode?'bg-caramel text-white':''}`} onClick={()=>setJointMode(false)}>单人</button>
                             <button className={`btn btn-sm ${jointMode?'bg-caramel text-white':''}`} onClick={()=>setJointMode(true)}>联合检定</button>
                         </div>
+
+                        {/* 共享检定结果展示 */}
+                        {dispSingleResult && (
+                            <div className="bg-white border-2 border-caramel p-3 shadow-hard text-center">
+                                <div className="text-[10px] text-gray-400 mb-1">
+                                    {dispSingleResult.rolledBy} 掷骰 · {dispSingleResult.difficulty}
+                                    {checkState?.rolledBy === who ? ' (我)' : ' 📡远程'}
+                                </div>
+                                <div className="flex justify-center gap-1 mb-2 flex-wrap">
+                                    {dispSingleResult.rolls.map((r,i)=><div key={i} className={`d6-die ${r>=5?'success':'fail'}`}>{r}</div>)}
+                                </div>
+                                <div className={`text-lg font-black ${dispSingleResult.success?'text-matcha':'text-strawberry'}`}>
+                                    {dispSingleResult.success?'✨成功！':'💨失败'} ({dispSingleResult.successes}成功)
+                                </div>
+                            </div>
+                        )}
+
                         {!jointMode ? (<>
                             <div className="grid grid-cols-3 gap-1">
-                                {Object.entries(CHECK_DIFF).map(([k,v])=>(<button key={k} className={`btn btn-sm ${diff===k?'bg-caramel text-white':''}`} onClick={()=>{setDiff(k);setResult(null);setRolls([]);}}>{v.label}<div className="text-[9px]">{v.desc}</div></button>))}
+                                {Object.entries(CHECK_DIFF).map(([k,v])=>(<button key={k} className={`btn btn-sm ${diff===k?'bg-caramel text-white':''}`} onClick={()=>{setDiff(k);}}>{v.label}<div className="text-[9px]">{v.desc}</div></button>))}
                             </div>
                             <div className="flex items-center gap-2 bg-white border-2 border-caramel p-2 shadow-hard-sm">
                                 <span className="text-xs font-bold">🍬糖果降难度:</span>
-                                <button className={`btn btn-sm ${candy?'bg-strawberry text-white':''}`} onClick={()=>{setCandy(!candy);setResult(null);}}>{candy?'已用':'不用'}</button>
+                                <button className={`btn btn-sm ${candy?'bg-strawberry text-white':''}`} onClick={()=>setCandy(!candy)}>{candy?'已用':'不用'}</button>
                                 {candy&&<span className="text-[10px] text-strawberry">{d.label}→{eff.label}</span>}
                             </div>
                             <div className="bg-orange-50 border-2 border-caramel p-3 text-center">
                                 <div className="text-sm font-black">{eff.label}: {eff.dice}D6 · {eff.need===0?'自动成功':`需要${eff.need}成功`}</div>
                             </div>
                             {eff.dice>0 && <button className="btn btn-primary btn-lg w-full" onClick={doRoll} disabled={rolling}>{rolling?'🎲 掷骰中...':`🎲 掷 ${eff.dice}D6`}</button>}
-                            {rolls.length>0 && (<div className="bg-white border-2 border-caramel p-3 shadow-hard text-center">
-                                <div className="flex justify-center gap-1 mb-2 flex-wrap">{rolls.map((r,i)=><div key={i} className={`d6-die ${rolling?'rolling':(r>=5?'success':'fail')}`}>{r}</div>)}</div>
-                                {result && <div className={`text-lg font-black ${result.success?'text-matcha':'text-strawberry'}`}>{result.success?'✨成功！':'💨失败'} ({result.successes}成功)</div>}
-                                {result && <button className="btn btn-sm mt-2" onClick={()=>{setRolls([]);setResult(null);}}>🔄 重来</button>}
-                            </div>)}
+                            {dispSingle.length>0 && rolling && (
+                                <div className="bg-white border-2 border-caramel p-3 shadow-hard text-center">
+                                    <div className="flex justify-center gap-1 mb-2 flex-wrap">{dispSingle.map((r,i)=><div key={i} className="d6-die rolling">{r}</div>)}</div>
+                                    <div className="text-xs text-gray-400">掷骰中...</div>
+                                </div>
+                            )}
                         </>) : (<>
                             <div className="text-xs font-bold">选择参与者 (每人2D6，相同数字=成功):</div>
                             <div className="flex flex-wrap gap-1">{characters.filter(c=>c.type==='player').map(c=><button key={c.id} className={`btn btn-sm ${jointChars.includes(c.id)?'bg-golden':''}`} onClick={()=>setJointChars(p=>p.includes(c.id)?p.filter(x=>x!==c.id):[...p,c.id])}>{c.name}</button>)}</div>
                             {jointChars.length>=2 && <button className="btn btn-primary btn-lg w-full" onClick={doJoint} disabled={rolling}>{rolling?'🎲 掷骰中...':`联合掷骰 (${jointChars.length}人×2D6)`}</button>}
-                            {Object.keys(jointRolls).length>0 && (<div className="bg-white border-2 border-caramel p-3 shadow-hard">{jointChars.map(id=><div key={id} className="flex items-center gap-2 mb-1"><span className="text-xs font-bold w-16">{characters.find(c=>c.id===id)?.name}:</span>{(jointRolls[id]||[]).map((r,i)=><div key={i} className={`d6-die w-7 h-7 text-xs ${jointDone?.matched?.includes(r)?'success':''}`}>{r}</div>)}</div>)}
-                                {jointDone && <div className={`text-center mt-2 pt-2 border-t border-dashed border-gray-200 font-black ${jointDone.success?'text-matcha':'text-strawberry'}`}>{jointDone.success?`✨ 联合成功! (${jointDone.matched.join(',')})`:'💨 联合失败'}</div>}
-                                {jointDone && <button className="btn btn-sm mt-2 w-full" onClick={()=>{setJointRolls({});setJointDone(null);}}>🔄 重来</button>}
-                            </div>)}
+
+                            {/* 联合检定结果展示 (本地动画或共享结果) */}
+                            {dispJointResult && (
+                                <div className="bg-white border-2 border-caramel p-3 shadow-hard">
+                                    <div className="text-[10px] text-gray-400 mb-2">
+                                        {dispJointResult.rolledBy} 联合检定
+                                        {checkState?.rolledBy === who ? ' (我)' : ' 📡远程'}
+                                    </div>
+                                    {Object.entries(dispJointResult.jointRolls).map(([id,rs])=>
+                                        <div key={id} className="flex items-center gap-2 mb-1">
+                                            <span className="text-xs font-bold w-16">{dispJointResult.jointNames[id]}:</span>
+                                            {rs.map((r,i)=><div key={i} className={`d6-die w-7 h-7 text-xs ${dispJointResult.matched?.includes(r)?'success':''}`}>{r}</div>)}
+                                        </div>
+                                    )}
+                                    <div className={`text-center mt-2 pt-2 border-t border-dashed border-gray-200 font-black ${dispJointResult.success?'text-matcha':'text-strawberry'}`}>
+                                        {dispJointResult.success?`✨ 联合成功! (${dispJointResult.matched.join(',')})`:'💨 联合失败'}
+                                    </div>
+                                </div>
+                            )}
+                            {Object.keys(dispJoint).length>0 && rolling && (
+                                <div className="bg-white border-2 border-caramel p-3 shadow-hard">
+                                    {Object.entries(dispJoint).map(([id,rs])=>
+                                        <div key={id} className="flex items-center gap-2 mb-1">
+                                            <span className="text-xs font-bold w-16">{characters.find(c=>c.id===id)?.name}:</span>
+                                            {rs.map((r,i)=><div key={i} className="d6-die w-7 h-7 text-xs rolling">{r}</div>)}
+                                        </div>
+                                    )}
+                                    <div className="text-xs text-gray-400 text-center">掷骰中...</div>
+                                </div>
+                            )}
                         </>)}
                     </div>
                 </div>
@@ -637,7 +698,8 @@
             const [characters, setCharacters] = useState(saved.current?.characters || []);
             const [logs, setLogs] = useState(saved.current?.logs || []);
             const [combatState, setCombatState] = useState(saved.current?.combatState || { combatStarted:false, initiativeOrder:[], round:1, turnIndex:0, phase:'pre_combat', defPenalty:0, positions:{} });
-            useEffect(() => { try { localStorage.setItem('bks-save', JSON.stringify({characters,logs,combatState})); } catch(e){} }, [characters, logs, combatState]);
+            const [checkState, setCheckState] = useState(saved.current?.checkState || null);
+            useEffect(() => { try { localStorage.setItem('bks-save', JSON.stringify({characters,logs,combatState,checkState})); } catch(e){} }, [characters, logs, combatState, checkState]);
 
             // ===== 多人联机状态 =====
             const [online, setOnline] = useState(false);
@@ -661,6 +723,7 @@
                 if (st?.characters) setCharacters(st.characters);
                 if (st?.logs) setLogs(st.logs);
                 if (st?.combatState) setCombatState(st.combatState);
+                if (st?.checkState) setCheckState(st.checkState);
                 setTimeout(() => skipSyncRef.current = false, 100);
             };
 
@@ -685,12 +748,13 @@
                             setCharacters(serverState.characters || []);
                             setLogs(serverState.logs || []);
                             setCombatState(serverState.combatState || { combatStarted:false, initiativeOrder:[], round:1, turnIndex:0, phase:'pre_combat', defPenalty:0, positions:{} });
+                            setCheckState(serverState.checkState || null);
                             if (d.players) setPlayers(d.players);
                             // 广播自己加入
                             socket.send(JSON.stringify({ type: 'join', name: d.name || localStorage.getItem('bks-name') }));
                             // 创建者 且 房间为空：上传本地已有数据 (带自己的角色进房)
                             if (isCreator && (!serverState.characters || serverState.characters.length === 0)) {
-                                socket.send(JSON.stringify({ type: 'state', from: cid, state: { characters, logs, view, combatState } }));
+                                socket.send(JSON.stringify({ type: 'state', from: cid, state: { characters, logs, view, combatState, checkState } }));
                             }
                             setTimeout(() => skipSyncRef.current = false, 100);
                         }
@@ -700,6 +764,7 @@
                             if (d.state?.characters) setCharacters(d.state.characters);
                             if (d.state?.logs) setLogs(d.state.logs);
                             if (d.state?.combatState) setCombatState(d.state.combatState);
+                            if (d.state?.checkState) setCheckState(d.state.checkState);
                             setTimeout(() => skipSyncRef.current = false, 100);
                         }
                         if (d.type === 'players') setPlayers(d.players);
@@ -764,10 +829,10 @@
                     wsRef.current.send(JSON.stringify({
                         type: 'state',
                         from: myCidRef.current,
-                        state: { characters, logs, view, combatState },
+                        state: { characters, logs, view, combatState, checkState },
                     }));
                 }
-            }, [characters, logs, combatState]);
+            }, [characters, logs, combatState, checkState]);
 
             const [history, setHistory] = useState([]);
             const [toasts, setToasts] = useState([]);
@@ -805,7 +870,7 @@
                     <main style={{flex:1,overflow:'hidden'}}>
                         {view==='setup' && <SetupModule characters={characters} setCharacters={setCharacters} updateChar={updateChar} exportSave={exportSave} importSave={importSave} resetAll={resetAll} />}
                         {view==='combat' && <CombatModule characters={characters} updateChar={updateChar} addCharacter={addCharacter} logs={logs} addLog={addLog} exportLogsToTxt={()=>{}} endCombat={()=>{}} newCombat={newCombat} combatState={combatState} setCombatState={setCombatState} />}
-                        {view==='check' && <CheckModule characters={characters} />}
+                        {view==='check' && <CheckModule characters={characters} checkState={checkState} setCheckState={setCheckState} myName={localStorage.getItem('bks-name')||'玩家'} />}
                         {view==='reference' && <ReferenceModule />}
                         {/* 联机面板 — 浮动按钮展开 */}
                         <div style={{position:'fixed', bottom:16, right:16, zIndex:999, width:280}}>
