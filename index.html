@@ -20,7 +20,7 @@
                     colors: {
                         cream: '#FFF8F0', caramel: '#3D2B1F',
                         strawberry: '#E85D75', mint: '#4ECDC4',
-                        golden: '#F7B731', ocean: '#45B7D1',
+                        golden: '#F7B731', ocean: '#45B7D1', matcha: '#7BC67E',
                     },
                     boxShadow: {
                         'hard': '6px 6px 0px 0px #3D2B1F',
@@ -554,7 +554,7 @@
                     if (d.roomId) {
                         setMsg(`房间创建成功: ${d.roomId}`);
                         onShowRoomCode && onShowRoomCode(d.roomId);
-                        connect(d.roomId);
+                        connect(d.roomId, true); // 创建者
                     } else {
                         setMsg(d.error || '创建失败');
                     }
@@ -570,7 +570,7 @@
                     const res = await fetch(`${WORKER_URL}/api/room/${joinCode}`);
                     const d = await res.json();
                     if (d.active) {
-                        connect(joinCode);
+                        connect(joinCode, false); // 加入者
                     } else {
                         setMsg('房间不存在');
                     }
@@ -578,11 +578,11 @@
                 setBusy(false);
             };
 
-            const connect = (code) => {
+            const connect = (code, isCreator) => {
                 const cid = localStorage.getItem('bks-cid') || (() => { const c = Math.random().toString(36).substr(2,10); localStorage.setItem('bks-cid', c); return c; })();
                 const wsUrl = `${WORKER_URL.replace('http','ws')}/ws?room=${code}&name=${encodeURIComponent(name)}&cid=${cid}`;
                 const socket = new WebSocket(wsUrl);
-                socket.onopen = () => { setMsg(''); setBusy(false); onConnected(socket, code, cid); };
+                socket.onopen = () => { setMsg(''); setBusy(false); onConnected(socket, code, cid, isCreator); };
                 socket.onclose = () => { setMsg('连接断开'); onDisconnected(); };
                 socket.onerror = () => { setMsg('连接错误'); };
             };
@@ -643,9 +643,11 @@
             const [myClientId, setMyClientId] = useState('');
             const wsRef = useRef(null);
             const skipSyncRef = useRef(false); // 防止自己广播的状态被自己应用后再次广播
+            const myCidRef = useRef('');
 
-            const onConnected = (socket, code, cid) => {
+            const onConnected = (socket, code, cid, isCreator) => {
                 wsRef.current = socket;
+                myCidRef.current = cid;
                 setOnline(true);
                 setRoomId(code);
                 setMyClientId(cid);
@@ -654,17 +656,22 @@
                     try {
                         const d = JSON.parse(e.data);
                         if (d.type === 'init') {
-                            // 初始状态：应用服务器保存的状态
+                            // 初始状态：服务器状态是权威，覆盖本地
+                            const serverState = d.state || {};
                             skipSyncRef.current = true;
-                            if (d.state?.characters) setCharacters(d.state.characters);
-                            if (d.state?.logs) setLogs(d.state.logs);
+                            setCharacters(serverState.characters || []);
+                            setLogs(serverState.logs || []);
                             if (d.players) setPlayers(d.players);
-                            setTimeout(() => skipSyncRef.current = false, 100);
                             // 广播自己加入
                             socket.send(JSON.stringify({ type: 'join', name: d.name || localStorage.getItem('bks-name') }));
+                            // 创建者 且 房间为空：上传本地已有数据 (带自己的角色进房)
+                            if (isCreator && (!serverState.characters || serverState.characters.length === 0)) {
+                                socket.send(JSON.stringify({ type: 'state', from: cid, state: { characters, logs, view } }));
+                            }
+                            setTimeout(() => skipSyncRef.current = false, 100);
                         }
-                        if (d.type === 'state' && d.from !== myClientId) {
-                            // 其他客户端的状态
+                        if (d.type === 'state' && d.from !== myCidRef.current) {
+                            // 其他客户端的状态 → 应用 (不回发，避免循环)
                             skipSyncRef.current = true;
                             if (d.state?.characters) setCharacters(d.state.characters);
                             if (d.state?.logs) setLogs(d.state.logs);
@@ -674,8 +681,7 @@
                         if (d.type === 'log') addLog(d.text, 'system');
                     } catch(err) {}
                 };
-                // 发送当前本地状态到服务器 (刚加入者作为种子)
-                socket.send(JSON.stringify({ type: 'state', from: cid, state: { characters, logs, view } }));
+                // 注意：加入者不再发送本地状态覆盖服务器，等待 init 应用服务器状态
             };
 
             const onDisconnected = () => {
@@ -688,10 +694,10 @@
 
             // 本地状态变化 → 发送到服务器 (联机时)
             useEffect(() => {
-                if (online && wsRef.current && wsRef.current.readyState === 1 && !skipSyncRef.current) {
+                if (online && wsRef.current && wsRef.current.readyState === 1 && !skipSyncRef.current && myCidRef.current) {
                     wsRef.current.send(JSON.stringify({
                         type: 'state',
-                        from: myClientId,
+                        from: myCidRef.current,
                         state: { characters, logs, view },
                     }));
                 }
