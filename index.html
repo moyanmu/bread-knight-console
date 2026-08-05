@@ -199,15 +199,18 @@
             );
         }
 
-        function CombatModule({ characters, updateChar, logs, addLog, newCombat }) {
-            const [combatStarted, setCombatStarted] = useState(false);
-            const [initiativeOrder, setInitiativeOrder] = useState([]);
-            const [round, setRound] = useState(1);
-            const [turnIndex, setTurnIndex] = useState(0);
-            const [phase, setPhase] = useState('pre_combat');
-            const [defPenalty, setDefPenalty] = useState(0);
+        function CombatModule({ characters, updateChar, logs, addLog, newCombat, combatState, setCombatState }) {
+            // 战斗状态提升到 App 统一管理，以便多人同步
+            const { combatStarted, initiativeOrder, round, turnIndex, phase, defPenalty, positions } = combatState;
+            // wrapper setter: 更新 App 的 combatState
+            const setCombatStarted = (v) => setCombatState(s => ({...s, combatStarted: v}));
+            const setInitiativeOrder = (v) => setCombatState(s => ({...s, initiativeOrder: v}));
+            const setRound = (f) => setCombatState(s => ({...s, round: typeof f === 'function' ? f(s.round) : f}));
+            const setTurnIndex = (f) => setCombatState(s => ({...s, turnIndex: typeof f === 'function' ? f(s.turnIndex) : f}));
+            const setPhase = (v) => setCombatState(s => ({...s, phase: v}));
+            const setDefPenalty = (f) => setCombatState(s => ({...s, defPenalty: typeof f === 'function' ? f(s.defPenalty) : f}));
+            const setPositions = (f) => setCombatState(s => ({...s, positions: typeof f === 'function' ? f(s.positions) : f}));
             const [gridSize] = useState({ w: 8, h: 8 });
-            const [positions, setPositions] = useState({});
             const [selectedAction, setSelectedAction] = useState(null);
             const [placingCharId, setPlacingCharId] = useState(null);
             const logRef = useRef(null);
@@ -633,7 +636,8 @@
             const [view, setView] = useState('setup');
             const [characters, setCharacters] = useState(saved.current?.characters || []);
             const [logs, setLogs] = useState(saved.current?.logs || []);
-            useEffect(() => { try { localStorage.setItem('bks-save', JSON.stringify({characters,logs})); } catch(e){} }, [characters, logs]);
+            const [combatState, setCombatState] = useState(saved.current?.combatState || { combatStarted:false, initiativeOrder:[], round:1, turnIndex:0, phase:'pre_combat', defPenalty:0, positions:{} });
+            useEffect(() => { try { localStorage.setItem('bks-save', JSON.stringify({characters,logs,combatState})); } catch(e){} }, [characters, logs, combatState]);
 
             // ===== 多人联机状态 =====
             const [online, setOnline] = useState(false);
@@ -641,6 +645,10 @@
             const [players, setPlayers] = useState([]);
             const [myName, setMyName] = useState('');
             const [myClientId, setMyClientId] = useState('');
+            const reconnectRef = useRef(false);    // 是否自动重连
+            const manualCloseRef = useRef(false);  // 是否用户主动断开
+            const connectInfoRef = useRef(null);   // 记录房间信息以便重连
+            const heartbeatRef = useRef(null);     // 心跳定时器
             const wsRef = useRef(null);
             const skipSyncRef = useRef(false); // 防止自己广播的状态被自己应用后再次广播
             const myCidRef = useRef('');
@@ -648,6 +656,8 @@
             const onConnected = (socket, code, cid, isCreator) => {
                 wsRef.current = socket;
                 myCidRef.current = cid;
+                connectInfoRef.current = { code, isCreator };
+                reconnectRef.current = true;   // 允许自动重连
                 setOnline(true);
                 setRoomId(code);
                 setMyClientId(cid);
@@ -661,12 +671,13 @@
                             skipSyncRef.current = true;
                             setCharacters(serverState.characters || []);
                             setLogs(serverState.logs || []);
+                            setCombatState(serverState.combatState || { combatStarted:false, initiativeOrder:[], round:1, turnIndex:0, phase:'pre_combat', defPenalty:0, positions:{} });
                             if (d.players) setPlayers(d.players);
                             // 广播自己加入
                             socket.send(JSON.stringify({ type: 'join', name: d.name || localStorage.getItem('bks-name') }));
                             // 创建者 且 房间为空：上传本地已有数据 (带自己的角色进房)
                             if (isCreator && (!serverState.characters || serverState.characters.length === 0)) {
-                                socket.send(JSON.stringify({ type: 'state', from: cid, state: { characters, logs, view } }));
+                                socket.send(JSON.stringify({ type: 'state', from: cid, state: { characters, logs, view, combatState } }));
                             }
                             setTimeout(() => skipSyncRef.current = false, 100);
                         }
@@ -675,12 +686,19 @@
                             skipSyncRef.current = true;
                             if (d.state?.characters) setCharacters(d.state.characters);
                             if (d.state?.logs) setLogs(d.state.logs);
+                            if (d.state?.combatState) setCombatState(d.state.combatState);
                             setTimeout(() => skipSyncRef.current = false, 100);
                         }
                         if (d.type === 'players') setPlayers(d.players);
                         if (d.type === 'log') addLog(d.text, 'system');
+                        if (d.type === 'pong') { /* 心跳回应，连接正常 */ }
                     } catch(err) {}
                 };
+                // 心跳保活：每20秒ping一次，保持WebSocket活跃
+                if (heartbeatRef.current) clearInterval(heartbeatRef.current);
+                heartbeatRef.current = setInterval(() => {
+                    if (socket.readyState === 1) socket.send(JSON.stringify({ type: 'ping' }));
+                }, 20000);
                 // 注意：加入者不再发送本地状态覆盖服务器，等待 init 应用服务器状态
             };
 
@@ -688,8 +706,25 @@
                 setOnline(false);
                 setRoomId('');
                 setPlayers([]);
+                if (heartbeatRef.current) { clearInterval(heartbeatRef.current); heartbeatRef.current = null; }
                 if (wsRef.current) { try { wsRef.current.close(); } catch(e){} }
                 wsRef.current = null;
+                // 自动重连：非手动断开时，3秒后重连
+                if (!manualCloseRef.current && connectInfoRef.current) {
+                    const info = connectInfoRef.current;
+                    setTimeout(() => {
+                        if (reconnectRef.current && connectInfoRef.current) {
+                            // 重新建立连接
+                            const nm = localStorage.getItem('bks-name') || '玩家';
+                            const cid = localStorage.getItem('bks-cid') || '';
+                            const url = `${WORKER_URL.replace('http','ws')}/ws?room=${info.code}&name=${encodeURIComponent(nm)}&cid=${cid}`;
+                            const s = new WebSocket(url);
+                            s.onopen = () => { manualCloseRef.current = false; onConnected(s, info.code, cid, info.isCreator); };
+                            s.onclose = () => onDisconnected();
+                            s.onerror = () => {};
+                        }
+                    }, 3000);
+                }
             };
 
             // 本地状态变化 → 发送到服务器 (联机时)
@@ -698,10 +733,10 @@
                     wsRef.current.send(JSON.stringify({
                         type: 'state',
                         from: myCidRef.current,
-                        state: { characters, logs, view },
+                        state: { characters, logs, view, combatState },
                     }));
                 }
-            }, [characters, logs]);
+            }, [characters, logs, combatState]);
 
             const [history, setHistory] = useState([]);
             const [toasts, setToasts] = useState([]);
@@ -727,14 +762,18 @@
                 reader.readAsText(file);
             };
             const resetAll = () => { if(confirm('确认清空所有数据？')){setCharacters([]);setLogs([]);setHistory([]);localStorage.removeItem('bks-save');showToast('已清空','error');} };
-            const newCombat = () => { setCharacters(p=>p.map(c=>({...c,isRetreated:false,armor:0,initiative:0,actionUsed:{move:false,standard:false,reaction:false},hp:c.maxHp,foodTrait:{...c.foodTrait,cooldownRemaining:0}}))); setLogs([]); };
+            const newCombat = () => {
+                setCharacters(p=>p.map(c=>({...c,isRetreated:false,armor:0,initiative:0,actionUsed:{move:false,standard:false,reaction:false},hp:c.maxHp,foodTrait:{...c.foodTrait,cooldownRemaining:0}})));
+                setLogs([]);
+                setCombatState({ combatStarted:false, initiativeOrder:[], round:1, turnIndex:0, phase:'pre_combat', defPenalty:0, positions:{} });
+            };
 
             return (
                 <div style={{height:'100%',display:'flex',flexDirection:'column',overflow:'hidden'}}>
                     <Header view={view} setView={setView} online={online} roomId={roomId} />
                     <main style={{flex:1,overflow:'hidden'}}>
                         {view==='setup' && <SetupModule characters={characters} setCharacters={setCharacters} updateChar={updateChar} exportSave={exportSave} importSave={importSave} resetAll={resetAll} />}
-                        {view==='combat' && <CombatModule characters={characters} updateChar={updateChar} addCharacter={addCharacter} logs={logs} addLog={addLog} exportLogsToTxt={()=>{}} endCombat={()=>{}} newCombat={newCombat} />}
+                        {view==='combat' && <CombatModule characters={characters} updateChar={updateChar} addCharacter={addCharacter} logs={logs} addLog={addLog} exportLogsToTxt={()=>{}} endCombat={()=>{}} newCombat={newCombat} combatState={combatState} setCombatState={setCombatState} />}
                         {view==='check' && <CheckModule characters={characters} />}
                         {view==='reference' && <ReferenceModule />}
                         {/* 联机面板 — 浮动按钮展开 */}
@@ -751,7 +790,7 @@
                             ) : (
                                 <div className="bg-matcha text-white border-2 border-caramel shadow-hard p-2 text-xs font-bold flex items-center justify-between">
                                     <span>🟢 房间 {roomId} · {players.length}人</span>
-                                    <button className="text-[10px] underline" onClick={onDisconnected}>断开</button>
+                                    <button className="text-[10px] underline" onClick={() => { manualCloseRef.current = true; reconnectRef.current = false; onDisconnected(); }}>断开</button>
                                 </div>
                             )}
                         </div>
